@@ -36,6 +36,7 @@ Ne lis, n'ouvre, ne modifie et n'analyse jamais de fichiers ou données sensible
 ## Git
 
 - Commits au format conventional commits. Montre toujours le message de commit.
+- Pas de lignes `Co-Authored-By` ni `Claude-Session` dans les messages de commit.
 - Travaille sur ta propre branche. Tu peux pousser cette branche et ouvrir une PR.
 - Ne pousse jamais sur `main` et ne merge jamais rien (ni PR, ni branche) sans autorisation explicite.
 

@@ -1,6 +1,13 @@
 {
   "$schema": "https://v2-9-14.turborepo.dev/schema.json",
   "ui": "tui",
+  "globalPassThroughEnv": [
+    "DATABASE_URL",
+    "BETTER_AUTH_SECRET",
+    "BETTER_AUTH_URL",
+    "CORS_ORIGIN",
+    "SECRET_KEY"
+  ],
   "tasks": {
     "build": {
       "dependsOn": ["^build", "db:generate"],
