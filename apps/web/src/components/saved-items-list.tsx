@@ -39,7 +39,6 @@ function Thumbnail({ src, itemType }: { src?: string; itemType: string }) {
 					src={src}
 					alt=""
 					fill
-					unoptimized
 					sizes="40px"
 					className={isChannel ? "object-contain p-1.5" : "object-cover"}
 					fallback={

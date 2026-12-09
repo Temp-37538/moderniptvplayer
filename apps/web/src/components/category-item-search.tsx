@@ -2,7 +2,7 @@
 
 import { EmptyState } from "@/components/empty-state";
 import { Input } from "@/components/ui/input";
-import { toSafeImageSrc } from "@/lib/image-url";
+import { providerImageProps, toSafeImageSrc } from "@/lib/image-url";
 import { Film, Loader2, Radio, SearchIcon, Tv } from "lucide-react";
 import type { Route } from "next";
 import Image from "next/image";
@@ -79,7 +79,7 @@ function ImageWithFallback({
 			className={className}
 			width={128}
 			height={128}
-			unoptimized
+			{...providerImageProps(src)}
 			onError={() => setFailed(true)}
 		/>
 	);

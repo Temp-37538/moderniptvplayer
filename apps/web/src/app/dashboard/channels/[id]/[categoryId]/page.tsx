@@ -129,7 +129,6 @@ async function ChannelsByCategoryContent({ params, searchParams }: PageProps) {
 												src={safeLogoSrc}
 												alt=""
 												fill
-												unoptimized
 												sizes="(min-width: 1024px) 200px, 45vw"
 												className="object-contain p-[18%] transition-transform duration-200 group-hover:scale-105"
 												fallback={

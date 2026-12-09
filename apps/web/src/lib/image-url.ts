@@ -1,3 +1,5 @@
+import type { ImageLoader } from "next/image";
+
 const IMAGE_PROXY_PATH = "/api/image-proxy?url=";
 
 function parseUrl(raw: string) {
@@ -30,4 +32,19 @@ export function toSafeImageSrc(raw: string | undefined): string | undefined {
 	}
 
 	return undefined;
+}
+
+/**
+ * next/image cannot optimize the proxy itself (its optimizer would fetch it
+ * without the session cookie), so the proxy resizes: this loader asks it for
+ * the width the browser picked from `sizes`.
+ */
+export const proxyImageLoader: ImageLoader = ({ src, width }) =>
+	`${src}&w=${width}`;
+
+/** Props for a provider image: resized through the proxy when proxied. */
+export function providerImageProps(src: unknown) {
+	return typeof src === "string" && src.startsWith(IMAGE_PROXY_PATH)
+		? { loader: proxyImageLoader, unoptimized: false }
+		: { unoptimized: true };
 }
