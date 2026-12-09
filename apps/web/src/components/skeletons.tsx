@@ -383,7 +383,7 @@ export function ShowDetailSkeleton() {
 	);
 }
 
-export function ContinueWatchingSkeleton({ count = 7 }: { count?: number }) {
+function ContinueWatchingSkeleton({ count = 7 }: { count?: number }) {
 	return (
 		<div className="flex gap-3 overflow-hidden pt-1 pb-3 [contain:inline-size] sm:gap-4">
 			{Array.from({ length: count }).map((_, i) => (
@@ -401,7 +401,7 @@ export function ContinueWatchingSkeleton({ count = 7 }: { count?: number }) {
 	);
 }
 
-export function PlaylistListSkeleton({ count = 2 }: { count?: number }) {
+function PlaylistListSkeleton({ count = 2 }: { count?: number }) {
 	return (
 		<div className="divide-y divide-border/50 border-y border-border/50">
 			{Array.from({ length: count }).map((_, i) => (

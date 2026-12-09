@@ -14,6 +14,7 @@ import { hidePage } from "@/lib/desktop/see-through";
 import type { PlayerSnapshot } from "@/lib/player/engine";
 import { ProgressSaver } from "@/lib/player/progress";
 import type { ProgressDetails } from "@/lib/player/types";
+import { formatTimestamp } from "@/lib/series-resume";
 import { cn } from "@/lib/utils";
 import {
 	AlertCircleIcon,
@@ -58,15 +59,6 @@ const DOUBLE_CLICK_MS = 250;
 const BACKDROP = "rgb(0, 0, 0)";
 
 const noSubscribe = () => () => {};
-
-function formatClock(totalSeconds: number) {
-	const seconds = Math.max(0, Math.floor(totalSeconds));
-	const h = Math.floor(seconds / 3600);
-	const m = Math.floor((seconds % 3600) / 60);
-	const s = seconds % 60;
-	const pad = (value: number) => String(value).padStart(2, "0");
-	return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
-}
 
 const barButton =
 	"inline-flex h-8 shrink-0 items-center justify-center rounded-md bg-white/10 px-3 text-sm font-medium text-white transition-colors hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white/70";
@@ -196,7 +188,7 @@ export function DesktopPlayer({
 							{live
 								? "Watch live"
 								: resumeAt > 0
-									? `Resume from ${formatClock(resumeAt)}`
+									? `Resume from ${formatTimestamp(resumeAt)}`
 									: "Play"}
 						</p>
 					</div>
@@ -829,7 +821,7 @@ function Controls({
 							+10 s
 						</button>
 						<span className="px-1 text-sm tabular-nums text-white/80">
-							{formatClock(shown)} / {formatClock(duration)}
+							{formatTimestamp(shown)} / {formatTimestamp(duration)}
 						</span>
 					</>
 				)}
