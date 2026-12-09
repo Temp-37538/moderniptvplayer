@@ -82,6 +82,21 @@ test("item ids stay inside the stream id pattern and ignore userinfo", () => {
 	assert.notEqual(left, m3uItemId("https://cdn.example/a.mp4?token=2"));
 });
 
+test("a stream URL repeated many times gets unique ids instead of failing the import", () => {
+	const separator = `#EXTINF:-1 group-title="News",===== SPORTS =====
+http://cdn.example/dummy.ts
+`;
+	const parsed = parseM3uPlaylist(`#EXTM3U\n${separator.repeat(1500)}`);
+	const ids = parsed.live.map((entry) => entry.id);
+	assert.equal(ids.length, 1500);
+	assert.equal(new Set(ids).size, 1500);
+	assert.equal(ids[0], m3uItemId("http://cdn.example/dummy.ts"));
+	assert.equal(ids[1], `${ids[0]}x2`);
+	for (const id of ids) {
+		assert.match(id, /^[\w-]{1,64}$/);
+	}
+});
+
 test("parser builds live, movie, and series categories without unsafe URLs", () => {
 	const parsed = parseM3uPlaylist(SAMPLE);
 	const liveNews = m3uCategoryId("live", "News");
