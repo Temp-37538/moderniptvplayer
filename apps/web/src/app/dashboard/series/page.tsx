@@ -1,26 +1,12 @@
-import { createPageMetadata } from "@/app/metadata";
-import { NoPlaylistNotice } from "@/components/no-playlist-notice";
-import { resolveActivePlaylistId } from "@/server/active-playlist";
-import type { Metadata } from "next";
-import { redirect } from "next/navigation";
+import {
+	landingMetadata,
+	SectionLanding,
+} from "@/app/dashboard/_catalog/section-pages";
 
 export const instant = false;
 
-export const metadata: Metadata = createPageMetadata({
-	title: "Series Categories",
-	description: "Browse series categories from a saved playlist.",
-	path: "/dashboard/series",
-	noIndex: true,
-});
+export const metadata = landingMetadata("series", "browse");
 
-async function Page() {
-	const playlistId = await resolveActivePlaylistId();
-
-	if (!playlistId) {
-		return <NoPlaylistNotice />;
-	}
-
-	redirect(`/dashboard/series/${playlistId}`);
+export default function Page() {
+	return <SectionLanding section="series" mode="browse" />;
 }
-
-export default Page;

@@ -1,6 +1,7 @@
 "use client";
 
 import { EmptyState } from "@/components/empty-state";
+import { FallbackImage } from "@/components/fallback-image";
 import { PAGE_TITLE_CLASS } from "@/components/page-container";
 import {
 	formatRetryWait,
@@ -12,10 +13,9 @@ import {
 	type SearchKind,
 	searchQueryString,
 } from "@/lib/global-search-url";
-import { providerImageProps, toSafeImageSrc } from "@/lib/image-url";
+import { toSafeImageSrc } from "@/lib/image-url";
 import { Film, Radio, Search, Tv } from "lucide-react";
 import type { Route } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -80,25 +80,21 @@ function ResultIcon({ kind }: { kind: ResultKind }) {
 
 function ResultThumbnail({ result }: { result: SearchResult }) {
 	const src = toSafeImageSrc(result.image ?? undefined);
-	const [failedSrc, setFailedSrc] = useState<string | null>(null);
-
-	if (!src || failedSrc === src) {
+	if (!src) {
 		return <ResultIcon kind={result.kind} />;
 	}
-
 	return (
-		<Image
+		<FallbackImage
 			src={src}
 			alt={result.name}
 			width={96}
 			height={128}
-			{...providerImageProps(src)}
 			className={
 				result.kind === "channel"
 					? "size-full object-contain p-1"
 					: "size-full object-cover"
 			}
-			onError={() => setFailedSrc(src)}
+			fallback={<ResultIcon kind={result.kind} />}
 		/>
 	);
 }

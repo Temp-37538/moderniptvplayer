@@ -1,3 +1,5 @@
+import type { CatalogSection } from "../lib/catalog-section.ts";
+
 export const CATEGORY_KINDS = ["channel", "movie", "series"] as const;
 
 export type CategoryKind = (typeof CATEGORY_KINDS)[number];
@@ -142,9 +144,7 @@ export function isCategoryKind(value: string): value is CategoryKind {
 	return (CATEGORY_KINDS as readonly string[]).includes(value);
 }
 
-export function categoryKindForSection(
-	section: "channels" | "movies" | "series",
-): CategoryKind {
+export function categoryKindForSection(section: CatalogSection): CategoryKind {
 	if (section === "channels") {
 		return "channel";
 	}

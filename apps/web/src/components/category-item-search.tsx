@@ -1,20 +1,19 @@
 "use client";
 
 import { EmptyState } from "@/components/empty-state";
+import { FallbackImage } from "@/components/fallback-image";
 import { Input } from "@/components/ui/input";
-import { providerImageProps, toSafeImageSrc } from "@/lib/image-url";
+import { toSafeImageSrc } from "@/lib/image-url";
+import type { CatalogSection } from "@/lib/catalog-section";
 import { Film, Loader2, Radio, SearchIcon, Tv } from "lucide-react";
 import type { Route } from "next";
-import Image from "next/image";
 import Link from "next/link";
 import type { ComponentType, ReactNode } from "react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 
 const SEARCH_DEBOUNCE_MS = 300;
 const MIN_QUERY_LENGTH = 2;
 const MAX_RESULTS = 20;
-
-type SearchSection = "channels" | "movies" | "series";
 
 type SearchResultItem = {
 	id: string;
@@ -38,7 +37,7 @@ type SearchOutcome = {
 };
 
 type CategoryItemSearchProps = {
-	section: SearchSection;
+	section: CatalogSection;
 	playlistId: string;
 	categoryId: string;
 	/** Category name for the page title, when the page knows it. */
@@ -58,35 +57,23 @@ function ImageWithFallback({
 	className,
 	fallback,
 }: ImageWithFallbackProps) {
-	const [failed, setFailed] = useState(false);
-	const previousSrcRef = useRef(src);
-
-	useEffect(() => {
-		if (previousSrcRef.current !== src) {
-			previousSrcRef.current = src;
-			setFailed(false);
-		}
-	}, [src]);
-
-	if (!src || failed) {
+	if (!src) {
 		return <>{fallback}</>;
 	}
-
 	return (
-		<Image
+		<FallbackImage
 			src={src}
 			alt={alt}
 			className={className}
 			width={128}
 			height={128}
-			{...providerImageProps(src)}
-			onError={() => setFailed(true)}
+			fallback={fallback}
 		/>
 	);
 }
 
 const SECTION_CONFIG: Record<
-	SearchSection,
+	CatalogSection,
 	{
 		title: string;
 		placeholder: string;

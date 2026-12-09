@@ -4,6 +4,7 @@ import { DesktopPlayer } from "@/components/desktop-player";
 import { Button } from "@/components/ui/button";
 import { useDirectStreamUrl } from "@/hooks/use-direct-stream-url";
 import { useDesktopBridge } from "@/lib/desktop/bridge";
+import { sizedImageSrc } from "@/lib/image-url";
 import {
 	LIVE_RETRY_DELAYS_MS,
 	LIVE_RETRY_RESET_AFTER_MS,
@@ -149,6 +150,11 @@ function describeRefusal({ status, upstreamStatus }: Refusal): FailureDetail {
 	return { reason: `${reason} (${extra.join(", ")})` };
 }
 
+/** A refusal by the playlist server (502) whose answer the player could not read. */
+function lacksProviderStatus({ status, upstreamStatus }: Refusal): boolean {
+	return status === 502 && upstreamStatus === undefined;
+}
+
 function readUpstreamStatus(
 	details: Response | XMLHttpRequest | null | undefined,
 ) {
@@ -160,13 +166,19 @@ function readUpstreamStatus(
 	return Number.isInteger(status) && status > 0 ? status : undefined;
 }
 
+type ProbeProblem = {
+	reason: string;
+	/** The playlist server answered this server with an error. */
+	refusedByProvider: boolean;
+};
+
 /**
  * Why a stream that cannot play does not play. A refusal by the playlist
  * server (blocked IP, account limit...) and an undecodable codec look the same
  * to the video element, but only the first one answers with an HTTP error: ask
  * the proxy again, now that the player has let go of the connection.
  */
-async function probe(src: string): Promise<string | null> {
+async function probe(src: string): Promise<ProbeProblem | null> {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), 8000);
 	try {
@@ -188,7 +200,11 @@ async function probe(src: string): Promise<string | null> {
 			body?.upstreamStatus ? `provider answered ${body.upstreamStatus}` : "",
 			body?.code ?? "",
 		].filter(Boolean);
-		return `${body?.error ?? "The server refused the stream."} (${extra.join(", ")})`;
+		return {
+			reason: `${body?.error ?? "The server refused the stream."} (${extra.join(", ")})`,
+			refusedByProvider:
+				response.status === 502 && body?.upstreamStatus !== undefined,
+		};
 	} catch {
 		return null;
 	} finally {
@@ -209,7 +225,13 @@ async function diagnose(
 		}
 		const problem = await probe(source.src);
 		if (problem) {
-			return { reason: problem, technical, directBlocked: directFailed };
+			// Only then is the direct URL the way out, and only an https page
+			// blocks it.
+			const directBlocked =
+				directFailed &&
+				problem.refusedByProvider &&
+				window.location.protocol === "https:";
+			return { reason: problem.reason, technical, directBlocked };
 		}
 	}
 	return {
@@ -221,6 +243,9 @@ async function diagnose(
 }
 
 const MAX_HLS_MEDIA_RECOVERIES = 2;
+
+// The player is never much wider than this on the pages that show a poster.
+const POSTER_WIDTH = 1200;
 
 function applyShortcut(
 	action: PlayerAction,
@@ -301,6 +326,8 @@ function WebVideoPlayer({
 	// The sources that have played at least once: only those reconnect after
 	// an HTTP refusal (a stream refused from the start stays refused).
 	const playedKeyRef = useRef("");
+	// The sources the user asked to play: the next one tried plays as well.
+	const playRequestedRef = useRef("");
 	const [failedKey, setFailedKey] = useState("");
 	const [failureDetail, setFailureDetail] = useState<
 		(FailureDetail & { key: string }) | null
@@ -482,28 +509,65 @@ function WebVideoPlayer({
 				setAttempt({ key: sourcesKey, index: sourceIndex + 1 });
 				return;
 			}
-			const refusedFromStart = refusal && playedKeyRef.current !== sourcesKey;
-			if (live && !codec && !refusedFromStart) {
+			const neverPlayed = playedKeyRef.current !== sourcesKey;
+			if (live && !codec && !(refusal && neverPlayed)) {
 				const used =
 					autoRetriesRef.current.key === sourcesKey
 						? autoRetriesRef.current.count
 						: 0;
 				const delay = liveRetryDelay(used);
 				if (delay !== null) {
-					autoRetriesRef.current = { key: sourcesKey, count: used + 1 };
-					setReconnect({ key: sourcesKey, attempt: used + 1, delay });
+					const reconnect = () => {
+						autoRetriesRef.current = { key: sourcesKey, count: used + 1 };
+						setReconnect({ key: sourcesKey, attempt: used + 1, delay });
+					};
+					// The browser's own player gives no HTTP status: a stream refused
+					// from the start would look like a dropped connection.
+					if (!refusal && neverPlayed && used === 0) {
+						probe(source.src).then((problem) => {
+							if (disposed) {
+								return;
+							}
+							if (!problem) {
+								reconnect();
+								return;
+							}
+							setFailedKey(sourcesKey);
+							setFailureDetail({
+								key: sourcesKey,
+								reason: problem.reason,
+								technical,
+							});
+						});
+						return;
+					}
+					reconnect();
 					return;
 				}
 			}
 			setFailedKey(sourcesKey);
 			// The refusal the player got is the answer: asking the provider again
 			// would describe another request and cost another connection.
-			if (refusal) {
+			if (refusal && !lacksProviderStatus(refusal)) {
 				setFailureDetail({
 					key: sourcesKey,
 					...describeRefusal(refusal),
 					technical,
-					directBlocked: directFailed,
+				});
+				return;
+			}
+			// mpegts.js gives the status without the headers: only a request to
+			// the route tells what the playlist server answered.
+			if (refusal) {
+				const { reason } = describeRefusal(refusal);
+				probe(source.src).then((problem) => {
+					if (!disposed) {
+						setFailureDetail({
+							key: sourcesKey,
+							reason: problem?.reason ?? reason,
+							technical,
+						});
+					}
 				});
 				return;
 			}
@@ -541,6 +605,10 @@ function WebVideoPlayer({
 			}, LIVE_RETRY_RESET_AFTER_MS);
 		};
 		video.addEventListener("playing", onPlayingAgain);
+		const onPlayRequested = () => {
+			playRequestedRef.current = sourcesKey;
+		};
+		video.addEventListener("play", onPlayRequested);
 
 		const attachNative = () => {
 			video.src = source.src;
@@ -637,7 +705,7 @@ function WebVideoPlayer({
 				};
 			}
 
-			if (autoPlay || live) {
+			if (autoPlay || live || playRequestedRef.current === sourcesKey) {
 				// Browsers may refuse autoplay: the controls are there for that.
 				video.play().catch(() => {});
 			}
@@ -649,6 +717,7 @@ function WebVideoPlayer({
 			disposed = true;
 			video.removeEventListener("loadedmetadata", onLoadedMetadata);
 			video.removeEventListener("playing", onPlayingAgain);
+			video.removeEventListener("play", onPlayRequested);
 			window.clearTimeout(playedTimer);
 			teardown();
 			// Drops the connection to the proxy, hence to the provider: accounts
@@ -768,7 +837,7 @@ function WebVideoPlayer({
 				controls
 				playsInline
 				preload="none"
-				poster={poster}
+				poster={poster && sizedImageSrc(poster, POSTER_WIDTH)}
 				className="size-full"
 			/>
 			{buffering && !failed && !activeReconnect && (

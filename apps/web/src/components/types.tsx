@@ -244,7 +244,6 @@ export type CategorySearchBaseProps = CategorySearchProps & {
 	emptyTitle: string;
 	emptyDescription: string;
 	hrefPrefix: string;
-	Icon: React.ComponentType<{ className?: string }>;
 };
 
 export type SimpleFormState = {
