@@ -762,12 +762,14 @@ export function SeasonsList({
 														{episode.stream.direct ? (
 															<div className="flex items-center gap-0.5 opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
 																<CopyStreamButton
+																	tooltip={false}
 																	src={episodeSrc(
 																		episode.id,
 																		episode.stream.extension,
 																	)}
 																/>
 																<ExternalStreamLink
+																	tooltip={false}
 																	href={directStreamHref(
 																		episodeSrc(
 																			episode.id,

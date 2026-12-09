@@ -1,11 +1,7 @@
 import { createPageMetadata, getChannelMetadataContext } from "@/app/metadata";
 import { FallbackImage } from "@/components/fallback-image";
-import {
-	ChannelSwitcher,
-	type SwitcherChannel,
-} from "@/components/channel-switcher";
+import { ChannelSwitcher } from "@/components/channel-switcher";
 import { CopyStreamButton } from "@/components/copy-stream-button";
-import { ChannelSwitcherSkeleton } from "@/components/skeletons";
 import { ExternalStreamLink } from "@/components/external-stream-link";
 import { ItemActionButtons } from "@/components/item-action-buttons";
 import type { ChannelDetailPageProps as PageProps } from "@/components/types";
@@ -15,25 +11,16 @@ import { directStreamHref } from "@/lib/direct-stream";
 import { toSafeImageSrc } from "@/lib/image-url";
 import { withStreamCategory } from "@/lib/stream-category";
 import { liveSourceKind } from "@/server/m3u";
-import { getCachedChannel, getCachedChannels } from "@/server/cached-content";
-import {
-	assertCategoryAvailable,
-	filterBrowsableItems,
-} from "@/server/category-access";
+import { getCachedChannel } from "@/server/cached-content";
+import { assertCategoryAvailable } from "@/server/category-access";
 import { readCategoryIds } from "@/server/category-preference-policy";
 import { getItemStatus } from "@/server/user-items";
 import { createXtreamClient, getPlaylistById } from "@/server/xtream";
 import { Radio } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
 
 export const instant = false;
-
-// The switcher reads the whole category in one cached call, shared by every
-// channel of the category. 1000 is the largest page the Xtream client serves;
-// a channel past it simply gets no previous/next.
-const SWITCHER_MAX_CHANNELS = 1000;
 
 function entryUrl(value: object): string {
 	if ("url" in value && typeof value.url === "string") {
@@ -64,42 +51,6 @@ export async function generateMetadata({
 		path: `/dashboard/channels/${id}/${categoryId}/${channelId}`,
 		noIndex: true,
 	});
-}
-
-async function CategoryChannels({
-	playlistId,
-	categoryId,
-	channelId,
-}: {
-	playlistId: string;
-	categoryId: string;
-	channelId: string;
-}) {
-	const channels = await filterBrowsableItems(
-		playlistId,
-		"channel",
-		categoryId,
-		await getCachedChannels(
-			playlistId,
-			undefined,
-			categoryId,
-			1,
-			SWITCHER_MAX_CHANNELS,
-		),
-	);
-	const list: SwitcherChannel[] = channels.map((channel) => ({
-		id: String(channel.id),
-		name: channel.name,
-		logo: toSafeImageSrc(channel.logo),
-		number: channel.number,
-	}));
-	return (
-		<ChannelSwitcher
-			channels={list}
-			currentId={channelId}
-			baseHref={`/dashboard/channels/${encodeURIComponent(playlistId)}/${encodeURIComponent(categoryId)}`}
-		/>
-	);
 }
 
 export default function ChannelDetailPage({ params }: PageProps) {
@@ -171,7 +122,6 @@ async function ChannelDetailContent({ params }: PageProps) {
 							alt={channel.name}
 							width={56}
 							height={56}
-							unoptimized
 							className="size-full object-contain object-left"
 							fallback={<Radio className="size-6 text-muted-foreground/60" />}
 						/>
@@ -237,13 +187,11 @@ async function ChannelDetailContent({ params }: PageProps) {
 						/>
 					</div>
 				</div>
-				<Suspense fallback={<ChannelSwitcherSkeleton />}>
-					<CategoryChannels
-						playlistId={id}
-						categoryId={categoryId}
-						channelId={channelId}
-					/>
-				</Suspense>
+				<ChannelSwitcher
+					playlistId={id}
+					categoryId={categoryId}
+					currentId={channelId}
+				/>
 			</div>
 		</div>
 	);

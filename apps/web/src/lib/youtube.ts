@@ -41,8 +41,3 @@ export function parseYoutubeId(value: unknown): string | null {
 
 	return candidate && YOUTUBE_ID.test(candidate) ? candidate : null;
 }
-
-export function toYoutubeEmbedUrl(value: unknown): string | null {
-	const id = parseYoutubeId(value);
-	return id ? `https://www.youtube.com/embed/${id}` : null;
-}

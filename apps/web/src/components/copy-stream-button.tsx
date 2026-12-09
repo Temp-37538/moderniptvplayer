@@ -48,7 +48,10 @@ async function copyText(text: Promise<string>) {
 	}
 }
 
-export function CopyStreamButton({ src }: CopyStreamButtonProps) {
+export function CopyStreamButton({
+	src,
+	tooltip = true,
+}: CopyStreamButtonProps) {
 	const [copied, setCopied] = useState(false);
 
 	useEffect(() => {
@@ -68,30 +71,32 @@ export function CopyStreamButton({ src }: CopyStreamButtonProps) {
 		}
 	}
 
+	const label = copied ? "Copied" : "Copy link to read in another player";
+	const button = (
+		<button
+			type="button"
+			aria-label={label}
+			title={tooltip ? undefined : label}
+			className="inline-flex cursor-pointer items-center justify-center size-8 rounded-[min(var(--radius-md),10px)] hover:bg-muted transition-colors"
+			onClick={() => {
+				void handleCopy();
+			}}
+		>
+			{copied ? (
+				<ClipboardCheck className="size-4 transition-transform duration-150 scale-110" />
+			) : (
+				<Clipboard className="size-4 transition-transform duration-150" />
+			)}
+		</button>
+	);
+	if (!tooltip) {
+		return button;
+	}
 	return (
 		<Tooltip>
-			<TooltipTrigger
-				render={
-					<button
-						type="button"
-						aria-label={
-							copied ? "Copied" : "Copy link to read in another player"
-						}
-						className="inline-flex cursor-pointer items-center justify-center size-8 rounded-[min(var(--radius-md),10px)] hover:bg-muted transition-colors"
-						onClick={() => {
-							void handleCopy();
-						}}
-					>
-						{copied ? (
-							<ClipboardCheck className="size-4 transition-transform duration-150 scale-110" />
-						) : (
-							<Clipboard className="size-4 transition-transform duration-150" />
-						)}
-					</button>
-				}
-			/>
+			<TooltipTrigger render={button} />
 			<TooltipContent>
-				<p>{copied ? "Copied" : "Copy link to read in another player"}</p>
+				<p>{label}</p>
 			</TooltipContent>
 		</Tooltip>
 	);
