@@ -8,10 +8,15 @@ name: Desktop release
 # The build job has a read-only token: pnpm install and the Rust build run
 # third-party code, so they never see a token that can write to the repository.
 # Only the publish job, which runs nothing but gh, gets contents: write.
+# Test run: a push to a release-test/* branch runs the same jobs without the
+# main and tag checks, and creates a draft release (no git tag) to delete by
+# hand afterwards.
 on:
   push:
     tags:
       - "v*"
+    branches:
+      - "release-test/**"
 
 permissions:
   contents: read
@@ -39,6 +44,7 @@ jobs:
           fetch-depth: 0
 
       - name: Check the tag commit is on main
+        if: github.ref_type == 'tag'
         run: |
           set -euo pipefail
           git fetch origin main
@@ -47,7 +53,7 @@ jobs:
             exit 1
           fi
 
-      - name: Check the tag matches Cargo.toml
+      - name: Read the version and check it matches the tag
         id: version
         run: |
           set -euo pipefail
@@ -57,7 +63,7 @@ jobs:
             exit 1
           fi
           tag="${GITHUB_REF_NAME}"
-          if [ "$tag" != "v${version}" ]; then
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$tag" != "v${version}" ]; then
             echo "::error title=version mismatch::Tag ${tag} does not match Cargo.toml version ${version} (expected v${version}). Refusing to publish an installer whose version differs from the tag."
             exit 1
           fi
@@ -156,6 +162,14 @@ jobs:
             "Windows per-user NSIS installer for ModernIPTV ${VERSION}. No administrator rights required. libmpv-2.dll is included." \
             "$name" \
             "$hash")
-          gh release create "$GITHUB_REF_NAME" "$installer" "$checksum" \
-            --title "ModernIPTV v${VERSION}" \
-            --notes "$notes"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            gh release create "$GITHUB_REF_NAME" "$installer" "$checksum" \
+              --title "ModernIPTV v${VERSION}" \
+              --notes "$notes"
+          else
+            gh release create "release-test-${GITHUB_RUN_ID}" "$installer" "$checksum" \
+              --draft \
+              --target "$GITHUB_SHA" \
+              --title "ModernIPTV v${VERSION} (test ${GITHUB_RUN_ID})" \
+              --notes "$notes"
+          fi
