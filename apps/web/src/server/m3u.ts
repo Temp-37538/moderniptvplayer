@@ -339,7 +339,7 @@ export function parseM3uPlaylist(text: string): ParsedM3u {
 	}
 
 	const lines = source.split(/\r\n|\n|\r/);
-	const usedIds = new Set<string>();
+	const idOccurrences = new Map<string, number>();
 	const categories: M3uCategory[] = [];
 	const categoryIndex = new Map<string, M3uCategory>();
 	const live: M3uLiveEntry[] = [];
@@ -366,23 +366,13 @@ export function parseM3uPlaylist(text: string): ParsedM3u {
 		return created;
 	};
 
+	// A base id is "i" plus hex digits, so an "x<n>" suffix never collides
+	// with another base id.
 	const takeId = (streamUrl: string) => {
 		const base = m3uItemId(streamUrl);
-		if (!usedIds.has(base)) {
-			usedIds.add(base);
-			return base;
-		}
-		for (let suffix = 2; suffix < 1000; suffix += 1) {
-			const next = `${base}x${suffix}`;
-			if (!usedIds.has(next) && next.length <= 64) {
-				usedIds.add(next);
-				return next;
-			}
-		}
-		throw new M3uPlaylistError(
-			"too_large",
-			"This M3U playlist is too large to import.",
-		);
+		const occurrences = (idOccurrences.get(base) ?? 0) + 1;
+		idOccurrences.set(base, occurrences);
+		return occurrences === 1 ? base : `${base}x${occurrences}`;
 	};
 
 	for (const rawLine of lines) {

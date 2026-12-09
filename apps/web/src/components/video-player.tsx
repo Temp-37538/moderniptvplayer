@@ -241,6 +241,10 @@ function WebVideoPlayer({
 	const inDesktop = useDesktopBridge() !== null;
 	const containerRef = useRef<HTMLDivElement>(null);
 	const videoRef = useRef<HTMLVideoElement>(null);
+	// Where playback resumes is decided when the player opens: saving the
+	// position or toggling a favorite re-renders the page with a new startAt,
+	// which must not reload the media.
+	const startRef = useRef(startAt);
 	const [attempt, setAttempt] = useState({ key: "", index: 0 });
 	// Bumped by a retry: plays the same sources again from the first one.
 	const [run, setRun] = useState(0);
@@ -451,8 +455,9 @@ function WebVideoPlayer({
 		const onMediaError = () => fail(describeMediaError(video));
 
 		const onLoadedMetadata = () => {
-			if (!live && startAt > 5 && startAt < video.duration - 10) {
-				video.currentTime = startAt;
+			const resumeAt = startRef.current;
+			if (!live && resumeAt > 5 && resumeAt < video.duration - 10) {
+				video.currentTime = resumeAt;
 			}
 		};
 		video.addEventListener("loadedmetadata", onLoadedMetadata);
@@ -565,7 +570,7 @@ function WebVideoPlayer({
 			video.removeAttribute("src");
 			video.load();
 		};
-	}, [sourcesKey, sourceIndex, live, autoPlay, startAt, run]);
+	}, [sourcesKey, sourceIndex, live, autoPlay, run]);
 
 	// Waits, then plays the sources again. Only the setters are used, so the
 	// timer is not reset by every render.

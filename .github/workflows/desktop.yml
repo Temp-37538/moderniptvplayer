@@ -63,6 +63,7 @@ jobs:
       RUSTFLAGS: -C target-feature=+crt-static
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -72,15 +73,20 @@ jobs:
 
       - uses: ./.github/actions/fetch-libmpv
 
-      - name: Install npm packages and generate the icons
+      # desktop/ is not part of the pnpm workspace: it has its own lockfile.
+      - name: Install the locked packages and generate the icons
         run: |
-          npm install
-          npm run setup
+          pnpm install --frozen-lockfile --ignore-workspace
+          pnpm run setup
+
+      # Fails if Cargo.lock is missing or out of date with the manifests.
+      - name: Fetch the locked crates
+        run: cargo fetch --locked
 
       - name: Build the installer
         run: |
           set -o pipefail
-          if ! npx tauri build --bundles nsis 2>&1 | tee build.log; then
+          if ! pnpm exec tauri build --bundles nsis 2>&1 | tee build.log; then
             echo "::error title=tauri build failed::$(tail -n 40 build.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
             exit 1
           fi

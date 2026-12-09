@@ -5,27 +5,36 @@ name: Desktop release
 # (v0.0.1 for version 0.0.1). Tauri v2 reads that version because
 # tauri.conf.json does not set one. A mismatch fails before the build.
 # The tagged commit must already be on main (an ancestor of origin/main).
+# The build job has a read-only token: pnpm install and the Rust build run
+# third-party code, so they never see a token that can write to the repository.
+# Only the publish job, which runs nothing but gh, gets contents: write.
+# Test run: a push to a release-test/* branch runs the same jobs without the
+# main and tag checks, and creates a draft release (no git tag) to delete by
+# hand afterwards.
 on:
   push:
     tags:
       - "v*"
+    branches:
+      - "release-test/**"
 
 permissions:
   contents: read
 
 jobs:
-  windows:
-    name: Publish the Windows installer
+  build:
+    name: Build the Windows installer
     runs-on: windows-latest
     timeout-minutes: 45
     permissions:
-      contents: write
+      contents: read
     defaults:
       run:
         shell: bash
         working-directory: desktop
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     env:
-      GH_TOKEN: ${{ github.token }}
       # Static C runtime: the .exe needs no Visual C++ redistributable.
       RUSTFLAGS: -C target-feature=+crt-static
     steps:
@@ -35,6 +44,7 @@ jobs:
           fetch-depth: 0
 
       - name: Check the tag commit is on main
+        if: github.ref_type == 'tag'
         run: |
           set -euo pipefail
           git fetch origin main
@@ -43,7 +53,8 @@ jobs:
             exit 1
           fi
 
-      - name: Check the tag matches Cargo.toml
+      - name: Read the version and check it matches the tag
+        id: version
         run: |
           set -euo pipefail
           version=$(sed -n '/^\[package\]/,/^\[/s/^version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' src-tauri/Cargo.toml)
@@ -52,11 +63,13 @@ jobs:
             exit 1
           fi
           tag="${GITHUB_REF_NAME}"
-          if [ "$tag" != "v${version}" ]; then
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$tag" != "v${version}" ]; then
             echo "::error title=version mismatch::Tag ${tag} does not match Cargo.toml version ${version} (expected v${version}). Refusing to publish an installer whose version differs from the tag."
             exit 1
           fi
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
 
+      - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -67,20 +80,25 @@ jobs:
 
       - uses: ./.github/actions/fetch-libmpv
 
-      - name: Install npm packages and generate the icons
+      # desktop/ is not part of the pnpm workspace: it has its own lockfile.
+      - name: Install the locked packages and generate the icons
         run: |
-          npm install
-          npm run setup
+          pnpm install --frozen-lockfile --ignore-workspace
+          pnpm run setup
+
+      # Fails if Cargo.lock is missing or out of date with the manifests.
+      - name: Fetch the locked crates
+        run: cargo fetch --locked
 
       - name: Build the installer
         run: |
           set -o pipefail
-          if ! npx tauri build --bundles nsis 2>&1 | tee build.log; then
+          if ! pnpm exec tauri build --bundles nsis 2>&1 | tee build.log; then
             echo "::error title=tauri build failed::$(tail -n 40 build.log | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
             exit 1
           fi
 
-      - name: Publish the GitHub release
+      - name: Collect the installer and its checksum
         run: |
           set -euo pipefail
           shopt -s nullglob
@@ -92,19 +110,66 @@ jobs:
           fi
           installer="${installers[0]}"
           name=$(basename "$installer")
+          mkdir -p "${RUNNER_TEMP}/release"
+          cp "$installer" "${RUNNER_TEMP}/release/"
           # Hash from stdin: the installer path may contain Windows backslashes.
           hash=$(sha256sum < "$installer" | cut -d' ' -f1)
-          checksum="${RUNNER_TEMP}/${name}.sha256"
-          printf '%s  %s\n' "$hash" "$name" > "$checksum"
-          version=$(sed -n '/^\[package\]/,/^\[/s/^version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' src-tauri/Cargo.toml)
-          if [ -z "$version" ]; then
-            echo "::error title=version::Could not read the [package] version from src-tauri/Cargo.toml."
+          printf '%s  %s\n' "$hash" "$name" > "${RUNNER_TEMP}/release/${name}.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-installer
+          path: ${{ runner.temp }}/release/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish the GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-installer
+          path: release
+
+      - name: Publish the GitHub release
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          installers=(release/*-setup.exe)
+          if [ ${#installers[@]} -ne 1 ]; then
+            echo "::error title=nsis::Expected one installer in the build artifact, found ${#installers[@]}"
+            exit 1
+          fi
+          installer="${installers[0]}"
+          name=$(basename "$installer")
+          checksum="release/${name}.sha256"
+          # Hashed again here: the published checksum matches the published file.
+          hash=$(sha256sum < "$installer" | cut -d' ' -f1)
+          if [ "$(cut -d' ' -f1 < "$checksum")" != "$hash" ]; then
+            echo "::error title=checksum::The installer does not match the checksum written by the build job."
             exit 1
           fi
           notes=$(printf '%s\n\n%s\nSHA256: %s\n' \
-            "Windows per-user NSIS installer for ModernIPTV ${version}. No administrator rights required. libmpv-2.dll is included." \
+            "Windows per-user NSIS installer for ModernIPTV ${VERSION}. No administrator rights required. libmpv-2.dll is included." \
             "$name" \
             "$hash")
-          gh release create "$GITHUB_REF_NAME" "$installer" "$checksum" \
-            --title "ModernIPTV v${version}" \
-            --notes "$notes"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            gh release create "$GITHUB_REF_NAME" "$installer" "$checksum" \
+              --title "ModernIPTV v${VERSION}" \
+              --notes "$notes"
+          else
+            gh release create "release-test-${GITHUB_RUN_ID}" "$installer" "$checksum" \
+              --draft \
+              --target "$GITHUB_SHA" \
+              --title "ModernIPTV v${VERSION} (test ${GITHUB_RUN_ID})" \
+              --notes "$notes"
+          fi
