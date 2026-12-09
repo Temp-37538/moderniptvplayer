@@ -174,8 +174,8 @@ export type CopyStreamButtonProps = {
 	/** The stream route (proxy path); the provider's address is asked on click. */
 	src: string;
 	/**
-	 * A styled tooltip, or only the native one (`title`): long lists, such as
-	 * episodes, skip a tooltip component per row.
+	 * Its own tooltip, or only a `data-tooltip` attribute for the ListTooltip
+	 * around a long list, such as episodes.
 	 */
 	tooltip?: boolean;
 };

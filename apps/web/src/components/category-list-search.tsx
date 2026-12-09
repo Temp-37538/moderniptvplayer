@@ -196,7 +196,7 @@ function CategorySearchBase({
 	}
 
 	return (
-		<div className="h-full flex flex-col gap-3 md:gap-4  scrollbar-thin scrollbar-thumb-rounded-lg scrollbar-thumb-border/50 scrollbar-track-border/20">
+		<div className="h-full flex flex-col gap-3 md:gap-4">
 			<div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
 				<div className="min-w-0 space-y-2">
 					<h1 className={`${PAGE_TITLE_CLASS} truncate pb-1`}>{title}</h1>

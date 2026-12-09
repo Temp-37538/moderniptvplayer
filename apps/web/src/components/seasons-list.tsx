@@ -3,6 +3,7 @@
 import { CopyStreamButton } from "@/components/copy-stream-button";
 import { DesktopPlayer } from "@/components/desktop-player";
 import { ExternalStreamLink } from "@/components/external-stream-link";
+import { ListTooltip } from "@/components/list-tooltip";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -39,7 +40,6 @@ import {
 	ChevronLeftIcon,
 	ChevronRightIcon,
 	Clock,
-	PlayIcon,
 	RotateCcwIcon,
 	XIcon,
 } from "lucide-react";
@@ -148,7 +148,7 @@ function EpisodeWatchButton({
 			aria-label={
 				completed ? "Mark episode as unwatched" : "Mark episode as watched"
 			}
-			title={completed ? "Mark as unwatched" : "Mark as watched"}
+			data-tooltip={completed ? "Mark as unwatched" : "Mark as watched"}
 			disabled={disabled}
 			onClick={onToggle}
 		>
@@ -383,7 +383,7 @@ export function SeasonsList({
 	}
 
 	return (
-		<div className="mt-12 space-y-6 sm:space-y-12">
+		<ListTooltip className="mt-12 space-y-6 sm:space-y-12">
 			<Sheet
 				open={playing !== null && !inDesktop}
 				onOpenChange={(open) => {
@@ -752,13 +752,6 @@ export function SeasonsList({
 																);
 															}}
 														/>
-														{/* The row is the play button: this icon only shows it. */}
-														<span
-															aria-hidden
-															className="pointer-events-none inline-flex size-8 items-center justify-center text-muted-foreground transition-colors group-hover:text-foreground"
-														>
-															<PlayIcon className="size-4" />
-														</span>
 														{episode.stream.direct ? (
 															<div className="flex items-center gap-0.5 opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
 																<CopyStreamButton
@@ -792,6 +785,6 @@ export function SeasonsList({
 					</section>
 				);
 			})}
-		</div>
+		</ListTooltip>
 	);
 }

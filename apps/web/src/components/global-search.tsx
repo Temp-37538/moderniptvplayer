@@ -249,18 +249,9 @@ export function GlobalSearch({
 		};
 	}, [debouncedQuery, kind, playlistId, retryCount]);
 
-	const liveMessage =
-		displayedStatus === "idle"
-			? "Type at least 2 characters to search."
-			: displayedStatus === "loading"
-				? "Searching..."
-				: displayedStatus === "building"
-					? ""
-					: displayedStatus === "unavailable"
-						? "The index is temporarily unavailable."
-						: displayedStatus === "error"
-							? (error ?? "Search request failed.")
-							: `${results.length} result${results.length === 1 ? "" : "s"} found.`;
+	const resultCount = `${results.length} result${results.length === 1 ? "" : "s"} found.${
+		stale ? " Showing cached results while the index refreshes." : ""
+	}`;
 
 	return (
 		<div className="flex h-full flex-col gap-6">
@@ -306,16 +297,6 @@ export function GlobalSearch({
 						</button>
 					))}
 				</fieldset>
-
-				<output
-					aria-live="polite"
-					className="min-h-5 text-sm text-muted-foreground"
-				>
-					{liveMessage}
-					{displayedStatus === "ready" && stale
-						? " Showing cached results while the index refreshes."
-						: ""}
-				</output>
 			</div>
 
 			<div className="min-h-0 flex-1 overflow-y-auto pb-10">
@@ -325,7 +306,7 @@ export function GlobalSearch({
 						description="Use at least 2 characters to search your entire playlist."
 					/>
 				) : displayedStatus === "building" || displayedStatus === "loading" ? (
-					<output className="flex items-center gap-3 py-8 text-sm text-muted-foreground">
+					<output className="flex items-center gap-3 pt-2 pb-8 text-sm text-muted-foreground">
 						<span className="size-4 animate-spin rounded-full border-2 border-current border-r-transparent" />
 						{displayedStatus === "building"
 							? "Building the index, this can take a few minutes"
@@ -360,55 +341,61 @@ export function GlobalSearch({
 							Try again
 						</button>
 					</div>
-				) : status === "ready" && results.length === 0 ? (
+				) : results.length === 0 ? (
 					<EmptyState
 						title="No results"
 						description="Try another search term or content type."
 					/>
 				) : (
-					<div className="space-y-8">
-						{GROUPS.map((group) => {
-							const grouped = results.filter(
-								(result) => result.kind === group.kind,
-							);
-							if (grouped.length === 0) {
-								return null;
-							}
-							return (
-								<section
-									key={group.kind}
-									aria-labelledby={`global-search-${group.kind}`}
-									className="space-y-3"
-								>
-									<h2
-										id={`global-search-${group.kind}`}
-										className="text-lg font-semibold tracking-tight"
+					<>
+						{/* Where "Searching..." was, so the status keeps its place. */}
+						<output className="block pt-2 pb-4 text-sm text-muted-foreground">
+							{resultCount}
+						</output>
+						<div className="space-y-8">
+							{GROUPS.map((group) => {
+								const grouped = results.filter(
+									(result) => result.kind === group.kind,
+								);
+								if (grouped.length === 0) {
+									return null;
+								}
+								return (
+									<section
+										key={group.kind}
+										aria-labelledby={`global-search-${group.kind}`}
+										className="space-y-3"
 									>
-										{group.title}
-										<span className="ml-2 text-sm font-normal text-muted-foreground">
-											({grouped.length})
-										</span>
-									</h2>
-									<div className="grid grid-cols-[minmax(0,1fr)] gap-2 md:grid-cols-2">
-										{grouped.map((result) => (
-											<Link
-												key={`${result.kind}-${result.id}`}
-												href={result.href as Route}
-												className="group flex min-w-0 items-center gap-3 rounded-xl border border-border/50 bg-card p-3 transition-colors hover:border-primary/30 hover:bg-accent/50"
-											>
-												<div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
-													<ResultThumbnail result={result} />
-												</div>
-												<span className="min-w-0 flex-1 truncate text-sm font-medium transition-colors group-hover:text-primary">
-													{result.name}
-												</span>
-											</Link>
-										))}
-									</div>
-								</section>
-							);
-						})}
-					</div>
+										<h2
+											id={`global-search-${group.kind}`}
+											className="text-lg font-semibold tracking-tight"
+										>
+											{group.title}
+											<span className="ml-2 text-sm font-normal text-muted-foreground">
+												({grouped.length})
+											</span>
+										</h2>
+										<div className="grid grid-cols-[minmax(0,1fr)] gap-2 md:grid-cols-2">
+											{grouped.map((result) => (
+												<Link
+													key={`${result.kind}-${result.id}`}
+													href={result.href as Route}
+													className="group flex min-w-0 items-center gap-3 rounded-xl border border-border/50 bg-card p-3 transition-colors hover:border-primary/30 hover:bg-accent/50"
+												>
+													<div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-muted">
+														<ResultThumbnail result={result} />
+													</div>
+													<span className="min-w-0 flex-1 truncate text-sm font-medium transition-colors group-hover:text-primary">
+														{result.name}
+													</span>
+												</Link>
+											))}
+										</div>
+									</section>
+								);
+							})}
+						</div>
+					</>
 				)}
 			</div>
 		</div>
