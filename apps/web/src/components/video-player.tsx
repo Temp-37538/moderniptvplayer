@@ -4,6 +4,7 @@ import { DesktopPlayer } from "@/components/desktop-player";
 import { Button } from "@/components/ui/button";
 import { useDirectStreamUrl } from "@/hooks/use-direct-stream-url";
 import { useDesktopBridge } from "@/lib/desktop/bridge";
+import { sizedImageSrc } from "@/lib/image-url";
 import {
 	LIVE_RETRY_DELAYS_MS,
 	LIVE_RETRY_RESET_AFTER_MS,
@@ -149,6 +150,11 @@ function describeRefusal({ status, upstreamStatus }: Refusal): FailureDetail {
 	return { reason: `${reason} (${extra.join(", ")})` };
 }
 
+/** A refusal by the playlist server (502) whose answer the player could not read. */
+function lacksProviderStatus({ status, upstreamStatus }: Refusal): boolean {
+	return status === 502 && upstreamStatus === undefined;
+}
+
 function readUpstreamStatus(
 	details: Response | XMLHttpRequest | null | undefined,
 ) {
@@ -221,6 +227,9 @@ async function diagnose(
 }
 
 const MAX_HLS_MEDIA_RECOVERIES = 2;
+
+// The player is never much wider than this on the pages that show a poster.
+const POSTER_WIDTH = 1200;
 
 function applyShortcut(
 	action: PlayerAction,
@@ -482,28 +491,63 @@ function WebVideoPlayer({
 				setAttempt({ key: sourcesKey, index: sourceIndex + 1 });
 				return;
 			}
-			const refusedFromStart = refusal && playedKeyRef.current !== sourcesKey;
-			if (live && !codec && !refusedFromStart) {
+			const neverPlayed = playedKeyRef.current !== sourcesKey;
+			if (live && !codec && !(refusal && neverPlayed)) {
 				const used =
 					autoRetriesRef.current.key === sourcesKey
 						? autoRetriesRef.current.count
 						: 0;
 				const delay = liveRetryDelay(used);
 				if (delay !== null) {
-					autoRetriesRef.current = { key: sourcesKey, count: used + 1 };
-					setReconnect({ key: sourcesKey, attempt: used + 1, delay });
+					const reconnect = () => {
+						autoRetriesRef.current = { key: sourcesKey, count: used + 1 };
+						setReconnect({ key: sourcesKey, attempt: used + 1, delay });
+					};
+					// The browser's own player gives no HTTP status: a stream refused
+					// from the start would look like a dropped connection.
+					if (!refusal && neverPlayed && used === 0) {
+						probe(source.src).then((problem) => {
+							if (disposed) {
+								return;
+							}
+							if (!problem) {
+								reconnect();
+								return;
+							}
+							setFailedKey(sourcesKey);
+							setFailureDetail({ key: sourcesKey, reason: problem, technical });
+						});
+						return;
+					}
+					reconnect();
 					return;
 				}
 			}
 			setFailedKey(sourcesKey);
 			// The refusal the player got is the answer: asking the provider again
 			// would describe another request and cost another connection.
-			if (refusal) {
+			if (refusal && !lacksProviderStatus(refusal)) {
 				setFailureDetail({
 					key: sourcesKey,
 					...describeRefusal(refusal),
 					technical,
 					directBlocked: directFailed,
+				});
+				return;
+			}
+			// mpegts.js gives the status without the headers: only a request to
+			// the route tells what the playlist server answered.
+			if (refusal) {
+				const { reason } = describeRefusal(refusal);
+				probe(source.src).then((problem) => {
+					if (!disposed) {
+						setFailureDetail({
+							key: sourcesKey,
+							reason: problem ?? reason,
+							technical,
+							directBlocked: directFailed,
+						});
+					}
 				});
 				return;
 			}
@@ -768,7 +812,7 @@ function WebVideoPlayer({
 				controls
 				playsInline
 				preload="none"
-				poster={poster}
+				poster={poster && sizedImageSrc(poster, POSTER_WIDTH)}
 				className="size-full"
 			/>
 			{buffering && !failed && !activeReconnect && (

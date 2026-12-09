@@ -42,6 +42,11 @@ export function toSafeImageSrc(raw: string | undefined): string | undefined {
 export const proxyImageLoader: ImageLoader = ({ src, width }) =>
 	`${src}&w=${width}`;
 
+/** A provider image outside next/image, asked from the proxy at this width. */
+export function sizedImageSrc(src: string, width: number): string {
+	return src.startsWith(IMAGE_PROXY_PATH) ? `${src}&w=${width}` : src;
+}
+
 /** Props for a provider image: resized through the proxy when proxied. */
 export function providerImageProps(src: unknown) {
 	return typeof src === "string" && src.startsWith(IMAGE_PROXY_PATH)
