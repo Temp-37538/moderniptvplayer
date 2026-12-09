@@ -1,7 +1,8 @@
-import { getCachedMovies } from "@/server/cached-content";
+import { getCachedMoviesPage } from "@/server/cached-content";
 import { prepareCategorySearch } from "@/server/category-access";
 import { readCategoryIds } from "@/server/category-preference-policy";
 import { searchInCategory } from "@/server/category-search";
+import { M3U_MAX_ENTRIES } from "@/server/m3u";
 import { searchQuerySchema } from "@/server/search-params-schema";
 import { getPlaylistById } from "@/server/xtream";
 import type { StandardXtreamMovieListing } from "@iptv/xtream-api/standardized";
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest) {
 		);
 	}
 
-	const { playlistId, categoryId, q, limit, maxPages } = parsed.data;
+	const { playlistId, categoryId, q, limit } = parsed.data;
 	const playlist = await getPlaylistById(playlistId);
 
 	if (!playlist) {
@@ -38,12 +39,18 @@ export async function GET(request: NextRequest) {
 	}
 
 	try {
-		const result = await searchInCategory<StandardXtreamMovieListing>({
+		// The whole category in one read: a page-by-page scan stopped early and
+		// missed titles placed after the first pages.
+		const { items } = await getCachedMoviesPage(
+			playlistId,
+			categoryId,
+			1,
+			M3U_MAX_ENTRIES,
+		);
+		const result = searchInCategory<StandardXtreamMovieListing>({
 			query: q,
 			limit,
-			maxPages,
-			loadPage: ({ page, limit: pageLimit }) =>
-				getCachedMovies(playlistId, undefined, categoryId, page, pageLimit),
+			items,
 			toSearchItem: (movie) => {
 				const id = String(movie.id ?? "");
 				if (!id) {
