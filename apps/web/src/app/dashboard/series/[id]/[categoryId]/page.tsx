@@ -128,7 +128,6 @@ async function SeriesByCategoryContent({ params, searchParams }: PageProps) {
 											alt=""
 											fill
 											sizes="(min-width: 1280px) 16vw, (min-width: 1024px) 19vw, (min-width: 768px) 24vw, (min-width: 640px) 32vw, 48vw"
-											unoptimized
 											className="object-cover transition-transform duration-300 group-hover:scale-105"
 											fallback={
 												<div className="flex items-center justify-center size-full text-muted-foreground">

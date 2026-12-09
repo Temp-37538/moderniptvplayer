@@ -200,7 +200,6 @@ export function ContinueWatchingRail({
 											alt=""
 											fill
 											sizes="176px"
-											unoptimized
 											className="object-cover transition-transform duration-300 group-hover/card:scale-105 motion-reduce:transition-none motion-reduce:group-hover/card:scale-100"
 											fallback={
 												<div className="absolute inset-0 flex items-center justify-center bg-linear-to-br from-muted to-accent">

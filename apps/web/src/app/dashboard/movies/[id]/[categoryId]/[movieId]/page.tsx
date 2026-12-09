@@ -9,11 +9,12 @@ import { CopyStreamButton } from "@/components/copy-stream-button";
 import { ExternalStreamLink } from "@/components/external-stream-link";
 import { ItemActionButtons } from "@/components/item-action-buttons";
 import { MovieWatchSection } from "@/components/movie-watch-section";
+import { YoutubeTrailer } from "@/components/youtube-trailer";
 import type { MovieDetailPageProps as PageProps } from "@/components/types";
 import { directStreamHref, streamExtension } from "@/lib/direct-stream";
 import { toSafeImageSrc } from "@/lib/image-url";
 import { withStreamCategory } from "@/lib/stream-category";
-import { toYoutubeEmbedUrl } from "@/lib/youtube";
+import { parseYoutubeId } from "@/lib/youtube";
 import { getCachedMovie } from "@/server/cached-content";
 import {
 	assertCategoryAvailable,
@@ -105,7 +106,7 @@ async function MovieDetailContent({ params }: PageProps) {
 	const hasDirectUrl = Boolean(safeHref(movie.url ?? ""));
 	const safePosterSrc = toSafeImageSrc(movie.poster);
 	// The provider's value is untrusted: only a valid YouTube id gets an embed.
-	const trailerUrl = toYoutubeEmbedUrl(movie.youtubeId);
+	const trailerId = parseYoutubeId(movie.youtubeId);
 	return (
 		<div className="h-full overflow-y-auto scrollbar-thin scrollbar-thumb-rounded-lg scrollbar-thumb-border/50 scrollbar-track-border/20">
 			<BreadcrumbLabel
@@ -125,7 +126,6 @@ async function MovieDetailContent({ params }: PageProps) {
 								alt={movie.name}
 								width={304}
 								height={456}
-								unoptimized
 								className="w-full rounded-2xl border border-border/40 object-cover shadow-2xl shadow-black/50"
 								fallback={
 									<div className="flex aspect-2/3 w-full items-center justify-center rounded-2xl border border-border/40 bg-muted">
@@ -270,17 +270,15 @@ async function MovieDetailContent({ params }: PageProps) {
 							) : null}
 						</dl>
 
-						{trailerUrl ? (
+						{trailerId ? (
 							<div className="mt-10 space-y-3">
 								<h2 className="font-serif text-2xl tracking-tight">Trailer</h2>
 								<div className="overflow-hidden rounded-2xl border border-border/40 shadow-2xl shadow-black/50">
 									<div className="relative aspect-video">
-										<iframe
+										<YoutubeTrailer
 											className="absolute inset-0 size-full"
-											src={trailerUrl}
+											videoId={trailerId}
 											title={`${movie.name} trailer`}
-											allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-											allowFullScreen
 										/>
 									</div>
 								</div>

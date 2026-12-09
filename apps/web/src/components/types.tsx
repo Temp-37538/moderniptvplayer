@@ -173,11 +173,18 @@ export type UserItemStatus = {
 export type CopyStreamButtonProps = {
 	/** The stream route (proxy path); the provider's address is asked on click. */
 	src: string;
+	/**
+	 * A styled tooltip, or only the native one (`title`): long lists, such as
+	 * episodes, skip a tooltip component per row.
+	 */
+	tooltip?: boolean;
 };
 
 export type ExternalStreamLinkProps = {
 	href: string;
 	label: string;
+	/** Same as CopyStreamButtonProps.tooltip. */
+	tooltip?: boolean;
 };
 
 export type EmptyStateProps = {

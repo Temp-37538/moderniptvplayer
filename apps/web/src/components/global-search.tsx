@@ -12,7 +12,7 @@ import {
 	type SearchKind,
 	searchQueryString,
 } from "@/lib/global-search-url";
-import { toSafeImageSrc } from "@/lib/image-url";
+import { providerImageProps, toSafeImageSrc } from "@/lib/image-url";
 import { Film, Radio, Search, Tv } from "lucide-react";
 import type { Route } from "next";
 import Image from "next/image";
@@ -92,7 +92,7 @@ function ResultThumbnail({ result }: { result: SearchResult }) {
 			alt={result.name}
 			width={96}
 			height={128}
-			unoptimized
+			{...providerImageProps(src)}
 			className={
 				result.kind === "channel"
 					? "size-full object-contain p-1"

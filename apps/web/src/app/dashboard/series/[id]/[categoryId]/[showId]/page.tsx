@@ -8,6 +8,7 @@ import { BreadcrumbLabel } from "@/components/breadcrumb-labels";
 import { ItemActionButtons } from "@/components/item-action-buttons";
 import { ResumeEpisodeButton } from "@/components/resume-episode-button";
 import { SeasonsList } from "@/components/seasons-list";
+import { YoutubeTrailer } from "@/components/youtube-trailer";
 import type { PageProps } from "@/components/types";
 import { streamExtension } from "@/lib/direct-stream";
 import { toSafeImageSrc } from "@/lib/image-url";
@@ -17,7 +18,7 @@ import {
 	pickResumeEpisode,
 	readPlayableSeasons,
 } from "@/lib/series-resume";
-import { toYoutubeEmbedUrl } from "@/lib/youtube";
+import { parseYoutubeId } from "@/lib/youtube";
 import { getCachedShow } from "@/server/cached-content";
 import {
 	assertCategoryAvailable,
@@ -115,16 +116,23 @@ async function ShowDetailContent({ params }: PageProps) {
 						? "Watch again"
 						: "Play";
 	// The provider's value is untrusted: only a valid YouTube id gets an embed.
-	const trailerUrl = toYoutubeEmbedUrl(show.youtubeId);
-	// Episode addresses hold the playlist credentials: the browser only learns
-	// that an episode has a stream, in which container, and whether the stream
-	// route can give its http(s) address.
+	const trailerId = parseYoutubeId(show.youtubeId);
+	// Only what the list shows goes to the browser. Episode addresses hold the
+	// playlist credentials: it only learns that an episode has a stream, in
+	// which container, and whether the stream route can give its address.
 	const seasons = (show.seasons ?? []).map((season) => ({
-		...season,
-		episodes: season.episodes?.map(({ url, ...episode }) => {
-			const address = url?.trim();
+		id: season.id,
+		name: season.name,
+		episodeCount: season.episodeCount,
+		voteAverage: season.voteAverage,
+		episodes: season.episodes?.map((episode) => {
+			const address = episode.url?.trim();
 			return {
-				...episode,
+				id: episode.id,
+				number: episode.number,
+				title: episode.title,
+				plot: episode.plot,
+				durationFormatted: episode.durationFormatted,
 				stream: address
 					? {
 							extension: streamExtension(address),
@@ -155,7 +163,6 @@ async function ShowDetailContent({ params }: PageProps) {
 									alt={show.name}
 									width={304}
 									height={456}
-									unoptimized
 									priority
 									className="w-full rounded-2xl border border-border/40 object-cover shadow-2xl shadow-black/50"
 									fallback={
@@ -310,18 +317,16 @@ async function ShowDetailContent({ params }: PageProps) {
 							/>
 						)}
 
-						{trailerUrl && (
+						{trailerId && (
 							<section className="mt-14">
 								<h2 className="flex items-center gap-2 font-serif text-2xl tracking-tight">
 									Trailer
 								</h2>
 								<div className="mt-4 aspect-video w-full max-w-2xl overflow-hidden rounded-xl border border-border/40 shadow-xl shadow-black/40">
-									<iframe
+									<YoutubeTrailer
 										className="size-full"
-										src={trailerUrl}
+										videoId={trailerId}
 										title={`${show.name} trailer`}
-										allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-										allowFullScreen
 									/>
 								</div>
 							</section>

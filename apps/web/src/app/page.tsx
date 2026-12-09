@@ -17,7 +17,14 @@ export const metadata: Metadata = createPageMetadata({
 });
 
 export default function Home() {
-	const common = { alt: "", sizes: "100vw", quality: 75 };
+	// The background is the largest element of the page: load it right away,
+	// not once the layout reaches it.
+	const common = {
+		alt: "",
+		sizes: "100vw",
+		quality: 75,
+		loading: "eager" as const,
+	};
 	const {
 		props: { srcSet: desktopSrcSet },
 	} = getImageProps({

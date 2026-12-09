@@ -6,6 +6,7 @@ import {
 	UnsafeUrlError,
 } from "@/server/safe-http";
 import { type NextRequest, NextResponse } from "next/server";
+import sharp from "sharp";
 
 const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
 const REQUEST_TIMEOUT_MS = 8_000;
@@ -16,6 +17,43 @@ const CACHE_CONTROL = "private, max-age=86400, stale-while-revalidate=86400";
 // opens an image URL directly (e.g. an SVG), scripts must not run.
 const CONTENT_SECURITY_POLICY =
 	"default-src 'none'; style-src 'unsafe-inline'; sandbox";
+
+// Widths next/image asks for (its default imageSizes and deviceSizes). Any
+// other value is rounded up to one of them, so a page cannot create endless
+// variants of the same image.
+const WIDTHS = [
+	16, 32, 48, 64, 96, 128, 256, 384, 640, 750, 828, 1080, 1200, 1920, 2048,
+	3840,
+];
+const WEBP_QUALITY = 75;
+
+function readWidth(raw: string | null) {
+	const width = Number(raw);
+	if (!raw || !Number.isFinite(width) || width <= 0) {
+		return null;
+	}
+	return WIDTHS.find((allowed) => allowed >= width) ?? null;
+}
+
+/**
+ * Posters are often 1000+ px wide while a card shows them at 200 px: resize
+ * and convert to WebP. SVG (vector, and a script surface) and anything sharp
+ * cannot read are served as they came.
+ */
+async function resize(body: Buffer, contentType: string, width: number) {
+	if (contentType.includes("svg")) {
+		return null;
+	}
+	try {
+		return await sharp(body, { limitInputPixels: 50_000_000 })
+			.rotate()
+			.resize({ width, withoutEnlargement: true })
+			.webp({ quality: WEBP_QUALITY })
+			.toBuffer();
+	} catch {
+		return null;
+	}
+}
 
 function makeError(status: number, message: string) {
 	return NextResponse.json({ error: message }, { status });
@@ -58,6 +96,7 @@ export async function GET(request: NextRequest) {
 	}
 
 	targetUrl.hash = "";
+	const width = readWidth(request.nextUrl.searchParams.get("w"));
 
 	try {
 		// Address checks happen at connection time (and on every redirect hop),
@@ -89,21 +128,24 @@ export async function GET(request: NextRequest) {
 			return makeError(415, "Unsupported image format.");
 		}
 
+		const resized = width
+			? await resize(upstream.body, contentType, width)
+			: null;
 		const responseHeaders = new Headers();
-		responseHeaders.set("Content-Type", contentType);
+		responseHeaders.set("Content-Type", resized ? "image/webp" : contentType);
 		responseHeaders.set("Cache-Control", CACHE_CONTROL);
 		responseHeaders.set("X-Content-Type-Options", "nosniff");
 		responseHeaders.set("Content-Security-Policy", CONTENT_SECURITY_POLICY);
 		const etag = upstream.headers.etag;
 		const lastModified = upstream.headers["last-modified"];
-		if (etag) {
+		if (etag && !resized) {
 			responseHeaders.set("ETag", etag);
 		}
 		if (lastModified) {
 			responseHeaders.set("Last-Modified", lastModified);
 		}
 
-		return new NextResponse(new Uint8Array(upstream.body), {
+		return new NextResponse(new Uint8Array(resized ?? upstream.body), {
 			status: 200,
 			headers: responseHeaders,
 		});

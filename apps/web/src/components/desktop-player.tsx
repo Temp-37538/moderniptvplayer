@@ -178,7 +178,6 @@ export function DesktopPlayer({
 							src={poster}
 							alt=""
 							fill
-							unoptimized
 							sizes="100vw"
 							className="object-cover opacity-60"
 							fallback={null}
