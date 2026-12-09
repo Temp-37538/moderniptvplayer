@@ -8,6 +8,11 @@ export type PlayerSource = {
 	 */
 	kind: "native" | "hls" | "mpegts" | "direct";
 	src: string;
+	/**
+	 * "direct" only: stands for the provider (the playlist id), to remember
+	 * that direct playback works there. The src is a route of this site.
+	 */
+	key?: string;
 };
 
 /** What is stored to resume a film or an episode later. */

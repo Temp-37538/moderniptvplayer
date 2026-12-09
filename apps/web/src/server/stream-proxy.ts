@@ -2,6 +2,10 @@ import "server-only";
 import { Readable } from "node:stream";
 import { env } from "@moderniptvplayer/env/server";
 import { type NextRequest, NextResponse } from "next/server";
+import {
+	UPSTREAM_CODE_HEADER,
+	UPSTREAM_STATUS_HEADER,
+} from "@/lib/player/upstream-headers";
 import { getAuthenticatedUserId } from "./auth-utils";
 import { looksLikeHlsManifest, rewriteHlsManifest } from "./hls-manifest";
 import { checkRateLimit } from "./rate-limit";
@@ -35,17 +39,51 @@ export const EXTENSION_PATTERN = /^[a-z0-9]{2,5}$/i;
 /**
  * `upstreamStatus` (what the provider answered) and `code` (a network error
  * code such as ECONNRESET) carry no secret: the player shows them to explain
- * why a stream does not start.
+ * why a stream does not start. They are also sent as headers, which hls.js
+ * can read on the failed request itself: no second request is needed.
  */
 export function streamError(
 	status: number,
 	message: string,
 	details: { upstreamStatus?: number; code?: string } = {},
 ) {
-	return NextResponse.json(
-		{ error: message, ...details },
-		{ status, headers: { "Cache-Control": "no-store" } },
-	);
+	const headers = new Headers({ "Cache-Control": "no-store" });
+	if (details.upstreamStatus) {
+		headers.set(UPSTREAM_STATUS_HEADER, String(details.upstreamStatus));
+	}
+	if (details.code) {
+		headers.set(UPSTREAM_CODE_HEADER, details.code);
+	}
+	return NextResponse.json({ error: message, ...details }, { status, headers });
+}
+
+/**
+ * `?resolve=url` and `?resolve=redirect` on a stream route give the
+ * provider's own address instead of proxying it: as JSON (copy button,
+ * desktop app) or as a redirect (link to another player, direct playback).
+ * The route has checked the session and the item before calling this, and the
+ * address is only ever sent to its owner, on demand: pages never embed it.
+ */
+export function directStreamResponse(
+	request: NextRequest,
+	upstreamUrl: string,
+) {
+	const mode = request.nextUrl.searchParams.get("resolve");
+	if (mode !== "url" && mode !== "redirect") {
+		return null;
+	}
+	if (!/^https?:\/\//i.test(upstreamUrl)) {
+		return streamError(404, "Stream not found.");
+	}
+	const headers = new Headers({
+		"Cache-Control": "private, no-store",
+		"Referrer-Policy": "no-referrer",
+	});
+	if (mode === "url") {
+		return NextResponse.json({ url: upstreamUrl }, { headers });
+	}
+	headers.set("Location", upstreamUrl);
+	return new NextResponse(null, { status: 302, headers });
 }
 
 function networkErrorCode(error: unknown) {
@@ -202,12 +240,18 @@ function isAbortError(error: unknown) {
  * every reference comes back through `/api/stream/hls`; everything else is
  * streamed as is, with byte ranges so that seeking works.
  *
- * `manifest` says the caller already knows the target is a playlist.
+ * `manifest` says the caller already knows the target is a playlist. A byte
+ * range means nothing for a playlist or a live stream, so it is only relayed
+ * for files.
  */
 export async function proxyUpstream(
 	request: NextRequest,
 	upstreamUrl: string,
-	{ userId, manifest }: { userId: string; manifest: boolean },
+	{
+		userId,
+		manifest,
+		live = false,
+	}: { userId: string; manifest: boolean; live?: boolean },
 ) {
 	let host = "unknown";
 	const target = stripUrlUserinfo(upstreamUrl);
@@ -219,7 +263,10 @@ export async function proxyUpstream(
 
 	try {
 		const upstream = await safeStream(target.url, {
-			headers: { ...target.headers, ...forwardedHeaders(request) },
+			headers: {
+				...target.headers,
+				...(manifest || live ? {} : forwardedHeaders(request)),
+			},
 			signal: request.signal,
 			allowPrivateHosts: env.ALLOW_PRIVATE_PLAYLIST_HOSTS,
 		});

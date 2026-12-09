@@ -2,6 +2,7 @@
 
 import { DesktopPlayer } from "@/components/desktop-player";
 import { Button } from "@/components/ui/button";
+import { useDirectStreamUrl } from "@/hooks/use-direct-stream-url";
 import { useDesktopBridge } from "@/lib/desktop/bridge";
 import {
 	LIVE_RETRY_DELAYS_MS,
@@ -16,6 +17,7 @@ import {
 	playerShortcut,
 } from "@/lib/player/shortcuts";
 import type { PlayerSource, ProgressDetails } from "@/lib/player/types";
+import { UPSTREAM_STATUS_HEADER } from "@/lib/player/upstream-headers";
 import { cn } from "@/lib/utils";
 import { AlertCircleIcon, Loader2Icon, RotateCcwIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -35,15 +37,16 @@ export type VideoPlayerProps = {
 	onEnded?: () => void;
 	className?: string;
 	/**
-	 * Desktop app only: the provider's own address, played by mpv. Defaults to
-	 * the "direct" source; live channels have no such source, so they pass it.
+	 * Desktop app only: the stream route whose provider address mpv plays.
+	 * Defaults to the "direct" source; live channels have no such source, so
+	 * they pass it.
 	 */
-	desktopUrl?: string;
+	desktopSrc?: string;
 	/** Desktop app only: shown above the player. */
 	title?: string;
 };
 
-type WebVideoPlayerProps = Omit<VideoPlayerProps, "desktopUrl" | "title">;
+type WebVideoPlayerProps = Omit<VideoPlayerProps, "desktopSrc" | "title">;
 
 type NoticeKind = "no-video" | "no-audio";
 
@@ -63,26 +66,24 @@ type FailureDetail = {
 
 const DIRECT_PREF_PREFIX = "iptv-direct:";
 
-function directPrefKey(src: string) {
-	try {
-		return `${DIRECT_PREF_PREFIX}${new URL(src).host}`;
-	} catch {
-		return null;
-	}
+// The direct source is a route of this site that redirects to the provider:
+// its `key` (the playlist) stands for the provider.
+function directPrefKey(source: PlayerSource) {
+	return source.key ? `${DIRECT_PREF_PREFIX}${source.key}` : null;
 }
 
-function readDirectPref(src: string) {
+function readDirectPref(source: PlayerSource) {
 	try {
-		const key = directPrefKey(src);
+		const key = directPrefKey(source);
 		return key !== null && window.localStorage.getItem(key) === "1";
 	} catch {
 		return false;
 	}
 }
 
-function writeDirectPref(src: string, on: boolean) {
+function writeDirectPref(source: PlayerSource, on: boolean) {
 	try {
-		const key = directPrefKey(src);
+		const key = directPrefKey(source);
 		if (key === null) {
 			return;
 		}
@@ -99,7 +100,7 @@ function writeDirectPref(src: string, on: boolean) {
 /** Direct playback goes first once it has worked for this provider. */
 function orderSources(sources: PlayerSource[]) {
 	const direct = sources.find((source) => source.kind === "direct");
-	if (!direct || !readDirectPref(direct.src)) {
+	if (!direct || !readDirectPref(direct)) {
 		return sources;
 	}
 	return [direct, ...sources.filter((source) => source !== direct)];
@@ -116,6 +117,47 @@ const DECODE_CHECK_AFTER_S = 3;
 function describeMediaError(video: HTMLVideoElement) {
 	const message = video.error?.message;
 	return message ? `browser: ${message}` : undefined;
+}
+
+function errorText(error: unknown) {
+	return error instanceof Error
+		? `${error.name}: ${error.message}`
+		: String(error);
+}
+
+/** An HTTP error answered by the stream route to the player's own request. */
+type Refusal = { status: number; upstreamStatus?: number };
+
+// Same wording as the route's JSON error, which the player cannot read.
+function describeRefusal({ status, upstreamStatus }: Refusal): FailureDetail {
+	const reason =
+		status === 404
+			? "Stream not found."
+			: status === 504
+				? "The playlist server timed out."
+				: status === 401
+					? "Authentication required."
+					: status === 429
+						? "Too many requests."
+						: upstreamStatus
+							? "The playlist server refused the stream."
+							: "The server refused the stream.";
+	const extra = [
+		`HTTP ${status}`,
+		upstreamStatus ? `provider answered ${upstreamStatus}` : "",
+	].filter(Boolean);
+	return { reason: `${reason} (${extra.join(", ")})` };
+}
+
+function readUpstreamStatus(
+	details: Response | XMLHttpRequest | null | undefined,
+) {
+	const value =
+		details instanceof Response
+			? details.headers.get(UPSTREAM_STATUS_HEADER)
+			: details?.getResponseHeader(UPSTREAM_STATUS_HEADER);
+	const status = Number(value);
+	return Number.isInteger(status) && status > 0 ? status : undefined;
 }
 
 /**
@@ -256,6 +298,9 @@ function WebVideoPlayer({
 	const [buffering, setBuffering] = useState(false);
 	// Automatic reconnections used since the stream last played.
 	const autoRetriesRef = useRef({ key: "", count: 0 });
+	// The sources that have played at least once: only those reconnect after
+	// an HTTP refusal (a stream refused from the start stays refused).
+	const playedKeyRef = useRef("");
 	const [failedKey, setFailedKey] = useState("");
 	const [failureDetail, setFailureDetail] = useState<
 		(FailureDetail & { key: string }) | null
@@ -419,21 +464,26 @@ function WebVideoPlayer({
 		let disposed = false;
 		let teardown = () => {};
 
-		const fail = (technical?: string) => {
-			if (disposed) {
+		// One failure per attempt: libraries can report several errors for one
+		// broken connection, and each would use up a reconnection.
+		let failed = false;
+		const fail = (technical?: string, refusal?: Refusal) => {
+			if (disposed || failed) {
 				return;
 			}
+			failed = true;
 			const codec = isCodecFailure(technical);
 			const directFailed = source.kind === "direct" && !codec;
 			if (directFailed) {
 				// It does not play from here: stop trying it first.
-				writeDirectPref(source.src, false);
+				writeDirectPref(source, false);
 			}
 			if (!codec && sourceIndex + 1 < ordered.length) {
 				setAttempt({ key: sourcesKey, index: sourceIndex + 1 });
 				return;
 			}
-			if (live && !codec) {
+			const refusedFromStart = refusal && playedKeyRef.current !== sourcesKey;
+			if (live && !codec && !refusedFromStart) {
 				const used =
 					autoRetriesRef.current.key === sourcesKey
 						? autoRetriesRef.current.count
@@ -446,11 +496,29 @@ function WebVideoPlayer({
 				}
 			}
 			setFailedKey(sourcesKey);
-			diagnose(ordered, technical, directFailed).then((result) => {
-				if (!disposed) {
-					setFailureDetail({ key: sourcesKey, ...result });
-				}
-			});
+			// The refusal the player got is the answer: asking the provider again
+			// would describe another request and cost another connection.
+			if (refusal) {
+				setFailureDetail({
+					key: sourcesKey,
+					...describeRefusal(refusal),
+					technical,
+					directBlocked: directFailed,
+				});
+				return;
+			}
+			diagnose(ordered, technical, directFailed)
+				.catch(
+					(): FailureDetail => ({
+						reason: "The stream could not be played.",
+						technical,
+					}),
+				)
+				.then((result) => {
+					if (!disposed) {
+						setFailureDetail({ key: sourcesKey, ...result });
+					}
+				});
 		};
 		const onMediaError = () => fail(describeMediaError(video));
 
@@ -466,6 +534,7 @@ function WebVideoPlayer({
 		// reset them, so it cannot reconnect forever.
 		let playedTimer: number | undefined;
 		const onPlayingAgain = () => {
+			playedKeyRef.current = sourcesKey;
 			window.clearTimeout(playedTimer);
 			playedTimer = window.setTimeout(() => {
 				autoRetriesRef.current = { key: sourcesKey, count: 0 };
@@ -477,7 +546,7 @@ function WebVideoPlayer({
 			video.src = source.src;
 			video.addEventListener("error", onMediaError);
 			// Played from the user's connection: remember it for this provider.
-			const onPlaying = () => writeDirectPref(source.src, true);
+			const onPlaying = () => writeDirectPref(source, true);
 			if (source.kind === "direct") {
 				video.addEventListener("playing", onPlaying, { once: true });
 			}
@@ -518,8 +587,15 @@ function WebVideoPlayer({
 						hls.recoverMediaError();
 						return;
 					}
+					const status = data.response?.code;
 					fail(
-						`hls.js: ${data.details}${data.response?.code ? ` (HTTP ${data.response.code})` : ""}`,
+						`hls.js: ${data.details}${status ? ` (HTTP ${status})` : ""}`,
+						status && status >= 400
+							? {
+									status,
+									upstreamStatus: readUpstreamStatus(data.networkDetails),
+								}
+							: undefined,
 					);
 				});
 				hls.loadSource(source.src);
@@ -539,8 +615,18 @@ function WebVideoPlayer({
 					isLive: true,
 					url: source.src,
 				});
-				player.on(mpegts.Events.ERROR, (type: string, detail: string) =>
-					fail(`mpegts.js: ${type} ${detail}`),
+				player.on(
+					mpegts.Events.ERROR,
+					(type: string, detail: string, info?: { code?: number }) => {
+						const status =
+							detail === mpegts.ErrorDetails.NETWORK_STATUS_CODE_INVALID
+								? info?.code
+								: undefined;
+						fail(
+							`mpegts.js: ${type} ${detail}${status ? ` (HTTP ${status})` : ""}`,
+							status && status >= 400 ? { status } : undefined,
+						);
+					},
 				);
 				player.attachMediaElement(video);
 				player.load();
@@ -557,7 +643,7 @@ function WebVideoPlayer({
 			}
 		};
 
-		attach().catch(fail);
+		attach().catch((error: unknown) => fail(errorText(error)));
 
 		return () => {
 			disposed = true;
@@ -763,15 +849,25 @@ function WebVideoPlayer({
  * setting is involved. A browser, and the app for anything without such an
  * address, use the web player.
  */
-export function VideoPlayer({ desktopUrl, title, ...props }: VideoPlayerProps) {
+export function VideoPlayer({ desktopSrc, title, ...props }: VideoPlayerProps) {
 	const bridge = useDesktopBridge();
-	const url =
-		desktopUrl ?? props.sources.find((source) => source.kind === "direct")?.src;
-	if (bridge && url && /^https?:\/\//i.test(url)) {
+	const src =
+		desktopSrc ?? props.sources.find((source) => source.kind === "direct")?.src;
+	// The address is asked only in the desktop app, where mpv needs it.
+	const direct = useDirectStreamUrl(bridge ? src : undefined);
+	if (bridge && direct.status === "pending") {
+		return (
+			<div
+				className={cn("aspect-video w-full bg-black", props.className)}
+				aria-busy
+			/>
+		);
+	}
+	if (bridge && direct.status === "ready") {
 		return (
 			<DesktopPlayer
 				bridge={bridge}
-				url={url}
+				url={direct.url}
 				title={title}
 				poster={props.poster}
 				startAt={props.startAt}

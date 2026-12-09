@@ -9,13 +9,17 @@ import {
 } from "@/server/category-preference-policy";
 import {
 	buildLiveStreamUrl,
+	directStreamResponse,
 	ID_PATTERN,
 	proxyUpstream,
 	requireStreamUser,
 	streamError,
 } from "@/server/stream-proxy";
 import { m3uStreamTarget } from "@/server/m3u-catalog";
-import { getCachedPlaylistByUserAndId } from "@/server/xtream";
+import {
+	createXtreamClient,
+	getCachedPlaylistByUserAndId,
+} from "@/server/xtream";
 import type { NextRequest } from "next/server";
 
 type Context = {
@@ -102,15 +106,32 @@ export async function GET(request: NextRequest, { params }: Context) {
 		if (!target || target.kind !== "live") {
 			return streamError(404, "Stream not found.");
 		}
-		return proxyUpstream(request, target.url, {
-			userId: user.userId,
-			manifest: target.delivery === "hls",
-		});
+		return (
+			directStreamResponse(request, target.url) ??
+			proxyUpstream(request, target.url, {
+				userId: user.userId,
+				manifest: target.delivery === "hls",
+				live: true,
+			})
+		);
 	}
 
+	// The direct address is the one the client library builds: it follows the
+	// account's preferred output format, like the links shown before.
+	const direct = directStreamResponse(
+		request,
+		createXtreamClient(playlist).generateStreamUrl({
+			type: "channel",
+			streamId: channelId,
+			extension,
+		}),
+	);
+	if (direct) {
+		return direct;
+	}
 	return proxyUpstream(
 		request,
 		buildLiveStreamUrl(playlist, channelId, extension),
-		{ userId: user.userId, manifest: extension === "m3u8" },
+		{ userId: user.userId, manifest: extension === "m3u8", live: true },
 	);
 }

@@ -159,32 +159,41 @@ export type PlaylistStatus = {
 	expDate: number | null;
 };
 
-const playlistStatusCache = new Map<
+// Keyed by user and playlist, and read only after the session check: a hit
+// must never answer for someone else's playlist. Shared across route bundles
+// like the credentials, so forgetPlaylistStatus reaches every copy.
+const playlistStatusCache = processMap<
 	string,
 	{ expires: number; value: PlaylistStatus }
->();
+>("playlist-status");
 
 export function forgetPlaylistStatus(playlistId: string) {
-	playlistStatusCache.delete(playlistId);
+	for (const key of playlistStatusCache.keys()) {
+		if (key.endsWith(`:${playlistId}`)) {
+			playlistStatusCache.delete(key);
+		}
+	}
 }
 
 export async function getPlaylistStatus(
 	playlistId: string,
 ): Promise<PlaylistStatus> {
+	const userId = await requireAuthenticatedUserId();
+	const key = `${userId}:${playlistId}`;
 	const now = Date.now();
-	const hit = playlistStatusCache.get(playlistId);
+	const hit = playlistStatusCache.get(key);
 	if (hit && hit.expires > now) {
 		return hit.value;
 	}
 
-	const playlist = await getPlaylistById(playlistId);
+	const playlist = await getCachedPlaylistByUserAndId(userId, playlistId);
 	if (!playlist) {
 		throw new Error("Playlist not found");
 	}
 
 	if (playlist.source === "M3U") {
 		const value: PlaylistStatus = { status: "M3U", expDate: null };
-		playlistStatusCache.set(playlistId, {
+		playlistStatusCache.set(key, {
 			expires: now + PLAYLIST_STATUS_TTL_MS,
 			value,
 		});
@@ -205,7 +214,7 @@ export async function getPlaylistStatus(
 		expDate: Number.isFinite(parsedExpDate) ? parsedExpDate : null,
 	};
 
-	playlistStatusCache.set(playlistId, {
+	playlistStatusCache.set(key, {
 		expires: now + PLAYLIST_STATUS_TTL_MS,
 		value,
 	});

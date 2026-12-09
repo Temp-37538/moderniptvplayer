@@ -13,7 +13,9 @@ import {
 	SheetTitle,
 } from "@/components/ui/sheet";
 import { VideoPlayer } from "@/components/video-player";
+import { useDirectStreamUrl } from "@/hooks/use-direct-stream-url";
 import { useDesktopBridge } from "@/lib/desktop/bridge";
+import { directStreamHref } from "@/lib/direct-stream";
 import { withStreamCategory } from "@/lib/stream-category";
 import {
 	PLAY_EPISODE_EVENT,
@@ -56,7 +58,11 @@ type Episode = {
 	number: number;
 	plot?: string | null;
 	title: string;
-	url?: string;
+	/**
+	 * Set when the episode has a stream. Its address stays on the server:
+	 * `direct` only says it is an http(s) one the stream route can give.
+	 */
+	stream?: { extension: string; direct: boolean };
 };
 
 type Season = {
@@ -88,14 +94,18 @@ type PlayableEpisode = {
 	/** "Season 2 - E04" */
 	label: string;
 	extension: string;
-	/** The provider's own URL (http or https only). */
-	directUrl?: string;
+	/** The stream route (proxy path) of the episode. */
+	src: string;
+	/** The provider's own http(s) address can be asked from `src`. */
+	direct: boolean;
 };
 
 const MOBILE_BREAKPOINT = "(min-width: 640px)";
 
 function playableEpisodes(season: Season): Episode[] {
-	return (season.episodes ?? []).filter((episode) => episode.id && episode.url);
+	return (season.episodes ?? []).filter(
+		(episode) => episode.id && episode.stream,
+	);
 }
 
 function withWatchedState(
@@ -262,24 +272,31 @@ export function SeasonsList({
 		});
 	}
 
+	const episodeSrc = (id: string, extension: string) =>
+		withStreamCategory(
+			`/api/stream/vod/${encodeURIComponent(playlistId)}/episode/${encodeURIComponent(id)}?ext=${encodeURIComponent(extension)}`,
+			categoryId,
+			{ showId },
+		);
+
 	// Watching order: season after season, only what has a stream.
 	const playable: PlayableEpisode[] = seasons.flatMap((season) =>
-		(season.episodes ?? [])
-			.filter((episode) => episode.url)
-			.map((episode) => {
-				const label = `${season.name} - E${String(episode.number).padStart(2, "0")}`;
-				return {
+		(season.episodes ?? []).flatMap((episode) => {
+			if (!episode.stream) {
+				return [];
+			}
+			const label = `${season.name} - E${String(episode.number).padStart(2, "0")}`;
+			return [
+				{
 					id: episode.id,
 					name: `${showName} - ${label}`,
 					label,
-					directUrl: /^https?:\/\//i.test(episode.url ?? "")
-						? episode.url
-						: undefined,
-					extension: (
-						episode.url?.match(/\.([a-z0-9]{2,5})(?:\?.*)?$/i)?.[1] ?? "mp4"
-					).toLowerCase(),
-				};
-			}),
+					extension: episode.stream.extension,
+					src: episodeSrc(episode.id, episode.stream.extension),
+					direct: episode.stream.direct,
+				},
+			];
+		}),
 	);
 	const playingIndex = playable.findIndex(
 		(episode) => episode.id === playingId,
@@ -291,8 +308,13 @@ export function SeasonsList({
 
 	// In the desktop app an episode plays in mpv, in the player's own modal,
 	// without the Sheet: a second dialog would keep the focus and the clicks
-	// away from it.
-	const desktopUrl = bridge ? playing?.directUrl : undefined;
+	// away from it. The provider's address is asked once the episode starts;
+	// without it, the web player in the Sheet takes over.
+	const desktopDirect = useDirectStreamUrl(
+		bridge && playing?.direct ? playing.src : undefined,
+	);
+	const inDesktop =
+		desktopDirect.status === "pending" || desktopDirect.status === "ready";
 	const progressDetails: ProgressDetails | undefined = playing
 		? {
 				playlistId,
@@ -363,7 +385,7 @@ export function SeasonsList({
 	return (
 		<div className="mt-12 space-y-6 sm:space-y-12">
 			<Sheet
-				open={playing !== null && !desktopUrl}
+				open={playing !== null && !inDesktop}
 				onOpenChange={(open) => {
 					if (!open) {
 						closePlayer();
@@ -443,15 +465,17 @@ export function SeasonsList({
 								sources={[
 									{
 										kind: playing.extension === "m3u8" ? "hls" : "native",
-										src: withStreamCategory(
-											`/api/stream/vod/${encodeURIComponent(playlistId)}/episode/${encodeURIComponent(playing.id)}?ext=${encodeURIComponent(playing.extension)}`,
-											categoryId,
-											{ showId },
-										),
+										src: playing.src,
 									},
 									// Fallback for providers that refuse the server's IP.
-									...(playing.directUrl
-										? [{ kind: "direct" as const, src: playing.directUrl }]
+									...(playing.direct
+										? [
+												{
+													kind: "direct" as const,
+													src: directStreamHref(playing.src, "redirect"),
+													key: playlistId,
+												},
+											]
 										: []),
 								]}
 								onEnded={playNext}
@@ -484,11 +508,11 @@ export function SeasonsList({
 					)}
 				</SheetContent>
 			</Sheet>
-			{bridge && playing && desktopUrl ? (
+			{bridge && playing && desktopDirect.status === "ready" ? (
 				<DesktopPlayer
 					key={playerKey}
 					bridge={bridge}
-					url={desktopUrl}
+					url={desktopDirect.url}
 					title={playing.name}
 					startAt={startAt(playing.id)}
 					progress={progressDetails}
@@ -637,7 +661,7 @@ export function SeasonsList({
 												key={episode.id}
 												id={`episode-${episode.id}`}
 												className={`group relative flex items-start gap-3.5 border-b border-border/40 p-4 transition-colors duration-200 ease-out sm:border-r sm:even:border-r-0 hover:bg-muted/40 ${
-													episode.url ? "cursor-pointer" : ""
+													episode.stream ? "cursor-pointer" : ""
 												}`}
 											>
 												<span className="mt-0.5 text-xs font-medium tracking-wider text-muted-foreground/70 tabular-nums">
@@ -646,7 +670,7 @@ export function SeasonsList({
 
 												<div className="min-w-0 flex-1">
 													<h3 className="text-sm leading-snug font-medium">
-														{episode.url ? (
+														{episode.stream ? (
 															// Its ::after covers the whole row, so the row plays
 															// the episode; the other buttons sit above it.
 															<button
@@ -707,7 +731,7 @@ export function SeasonsList({
 													})()}
 												</div>
 
-												{episode.url && (
+												{episode.stream && (
 													<div className="relative z-10 flex shrink-0 items-center gap-0.5">
 														<EpisodeWatchButton
 															completed={
@@ -735,13 +759,26 @@ export function SeasonsList({
 														>
 															<PlayIcon className="size-4" />
 														</span>
-														<div className="flex items-center gap-0.5 opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
-															<CopyStreamButton url={episode.url} />
-															<ExternalStreamLink
-																href={episode.url}
-																label="Watch episode in external window"
-															/>
-														</div>
+														{episode.stream.direct ? (
+															<div className="flex items-center gap-0.5 opacity-0 transition-opacity duration-200 ease-out group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100">
+																<CopyStreamButton
+																	src={episodeSrc(
+																		episode.id,
+																		episode.stream.extension,
+																	)}
+																/>
+																<ExternalStreamLink
+																	href={directStreamHref(
+																		episodeSrc(
+																			episode.id,
+																			episode.stream.extension,
+																		),
+																		"redirect",
+																	)}
+																	label="Watch episode in external window"
+																/>
+															</div>
+														) : null}
 													</div>
 												)}
 											</li>

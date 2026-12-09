@@ -10,6 +10,7 @@ import { ExternalStreamLink } from "@/components/external-stream-link";
 import { ItemActionButtons } from "@/components/item-action-buttons";
 import { MovieWatchSection } from "@/components/movie-watch-section";
 import type { MovieDetailPageProps as PageProps } from "@/components/types";
+import { directStreamHref, streamExtension } from "@/lib/direct-stream";
 import { toSafeImageSrc } from "@/lib/image-url";
 import { withStreamCategory } from "@/lib/stream-category";
 import { toYoutubeEmbedUrl } from "@/lib/youtube";
@@ -20,7 +21,7 @@ import {
 } from "@/server/category-access";
 import { getItemStatus } from "@/server/user-items";
 import { getResumeInfo } from "@/server/watch-progress";
-import { createXtreamClient, getPlaylistById } from "@/server/xtream";
+import { getPlaylistById } from "@/server/xtream";
 import { Film } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -89,23 +90,19 @@ async function MovieDetailContent({ params }: PageProps) {
 		categoryId,
 	);
 
-	const streamUrl =
-		playlist.source === "M3U"
-			? (movie.url ?? "")
-			: createXtreamClient(playlist).generateStreamUrl({
-					type: "movie",
-					streamId: movieId,
-					extension: "mp4",
-				});
-
 	const itemStatus = await getItemStatus(id, movieId, "movie");
 	const resume = await getResumeInfo(id, movieId, "movie");
 	const resumeAt = resume && !resume.completed ? resume.positionSec : 0;
 	// The container (mkv, mp4...) is the one the provider announces.
-	const extension = (
-		movie.url?.match(/\.([a-z0-9]{2,5})(?:\?.*)?$/i)?.[1] ?? "mp4"
-	).toLowerCase();
-	const directUrl = safeHref(movie.url ?? "");
+	const extension = streamExtension(movie.url);
+	// The provider's address (with the credentials) stays on the server: the
+	// page only names the stream route, which also gives that address on demand.
+	const streamSrc = withStreamCategory(
+		`/api/stream/vod/${encodeURIComponent(id)}/movie/${encodeURIComponent(movieId)}?ext=${encodeURIComponent(extension)}`,
+		categoryId,
+	);
+	const hasStream = playlist.source !== "M3U" || Boolean(movie.url);
+	const hasDirectUrl = Boolean(safeHref(movie.url ?? ""));
 	const safePosterSrc = toSafeImageSrc(movie.poster);
 	// The provider's value is untrusted: only a valid YouTube id gets an embed.
 	const trailerUrl = toYoutubeEmbedUrl(movie.youtubeId);
@@ -153,12 +150,12 @@ async function MovieDetailContent({ params }: PageProps) {
 								</div>
 							) : null}
 						</dl>
-						{streamUrl ? (
+						{hasStream ? (
 							<div className="mt-5 flex items-center justify-center gap-2 border-t border-border/50 pt-5">
-								<CopyStreamButton url={movie.url ? movie.url : streamUrl} />
-								{safeHref(movie.url ?? "") ? (
+								<CopyStreamButton src={streamSrc} />
+								{hasDirectUrl ? (
 									<ExternalStreamLink
-										href={safeHref(movie.url ?? "") ?? ""}
+										href={directStreamHref(streamSrc, "redirect")}
 										label="Read the content in another player"
 									/>
 								) : null}
@@ -219,14 +216,17 @@ async function MovieDetailContent({ params }: PageProps) {
 							sources={[
 								{
 									kind: extension === "m3u8" ? "hls" : "native",
-									src: withStreamCategory(
-										`/api/stream/vod/${encodeURIComponent(id)}/movie/${encodeURIComponent(movieId)}?ext=${encodeURIComponent(extension)}`,
-										categoryId,
-									),
+									src: streamSrc,
 								},
 								// Fallback for providers that refuse the server's IP.
-								...(directUrl
-									? [{ kind: "direct" as const, src: directUrl }]
+								...(hasDirectUrl
+									? [
+											{
+												kind: "direct" as const,
+												src: directStreamHref(streamSrc, "redirect"),
+												key: id,
+											},
+										]
 									: []),
 							]}
 						/>

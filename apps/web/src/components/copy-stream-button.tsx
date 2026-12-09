@@ -1,6 +1,7 @@
 "use client";
 
 import type { CopyStreamButtonProps } from "@/components/types";
+import { fetchDirectStreamUrl } from "@/lib/direct-stream";
 import {
 	Tooltip,
 	TooltipContent,
@@ -8,8 +9,46 @@ import {
 } from "@/components/ui/tooltip";
 import { Clipboard, ClipboardCheck } from "lucide-react";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
-export function CopyStreamButton({ url }: CopyStreamButtonProps) {
+// The address is fetched on click, never rendered into the page. Safari only
+// lets a click write to the clipboard after an await through a ClipboardItem
+// that receives the pending text.
+async function copyText(text: Promise<string>) {
+	if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+		try {
+			await navigator.clipboard.write([
+				new ClipboardItem({
+					"text/plain": text.then(
+						(value) => new Blob([value], { type: "text/plain" }),
+					),
+				}),
+			]);
+			return;
+		} catch {
+			// Older engines reject a promise in a ClipboardItem: copy below.
+		}
+	}
+	const value = await text;
+	try {
+		await navigator.clipboard.writeText(value);
+		return;
+	} catch {}
+	const textArea = document.createElement("textarea");
+	textArea.value = value;
+	textArea.style.position = "fixed";
+	textArea.style.left = "-9999px";
+	document.body.appendChild(textArea);
+	textArea.focus();
+	textArea.select();
+	const copied = document.execCommand("copy");
+	document.body.removeChild(textArea);
+	if (!copied) {
+		throw new Error("Copy refused.");
+	}
+}
+
+export function CopyStreamButton({ src }: CopyStreamButtonProps) {
 	const [copied, setCopied] = useState(false);
 
 	useEffect(() => {
@@ -22,24 +61,11 @@ export function CopyStreamButton({ url }: CopyStreamButtonProps) {
 
 	async function handleCopy() {
 		try {
-			if (navigator?.clipboard?.writeText) {
-				await navigator.clipboard.writeText(url);
-				setCopied(true);
-				return true;
-			}
-		} catch {}
-
-		const textArea = document.createElement("textarea");
-		textArea.value = url;
-		textArea.style.position = "fixed";
-		textArea.style.left = "-9999px";
-		document.body.appendChild(textArea);
-		textArea.focus();
-		textArea.select();
-		document.execCommand("copy");
-		document.body.removeChild(textArea);
-		setCopied(true);
-		return true;
+			await copyText(fetchDirectStreamUrl(src));
+			setCopied(true);
+		} catch {
+			toast.error("Could not copy the stream link");
+		}
 	}
 
 	return (
@@ -53,7 +79,7 @@ export function CopyStreamButton({ url }: CopyStreamButtonProps) {
 						}
 						className="inline-flex cursor-pointer items-center justify-center size-8 rounded-[min(var(--radius-md),10px)] hover:bg-muted transition-colors"
 						onClick={() => {
-							handleCopy();
+							void handleCopy();
 						}}
 					>
 						{copied ? (

@@ -11,6 +11,7 @@ import { ItemActionButtons } from "@/components/item-action-buttons";
 import type { ChannelDetailPageProps as PageProps } from "@/components/types";
 import { CatalogCrumbs } from "@/components/catalog-crumbs";
 import { VideoPlayer } from "@/components/video-player";
+import { directStreamHref } from "@/lib/direct-stream";
 import { toSafeImageSrc } from "@/lib/image-url";
 import { withStreamCategory } from "@/lib/stream-category";
 import { liveSourceKind } from "@/server/m3u";
@@ -141,6 +142,14 @@ async function ChannelDetailContent({ params }: PageProps) {
 		notFound();
 	}
 	const liveKind = playlist.source === "M3U" ? liveSourceKind(streamUrl) : null;
+	// The provider's address (with the credentials) stays on the server: the
+	// page only names the stream route, which also gives that address on demand.
+	const liveSrc = (extension: "m3u8" | "ts") =>
+		withStreamCategory(
+			`/api/stream/live/${encodeURIComponent(id)}/${encodeURIComponent(channelId)}?ext=${extension}`,
+			categoryId,
+		);
+	const hasDirectUrl = /^https?:\/\//i.test(streamUrl);
 
 	const itemStatus = await getItemStatus(id, channelId, "channel");
 	const safeLogoSrc = toSafeImageSrc(channel.logo);
@@ -193,56 +202,30 @@ async function ChannelDetailContent({ params }: PageProps) {
 							live
 							title={channel.name}
 							// The desktop app plays the provider's own address with mpv.
-							desktopUrl={
-								/^https?:\/\//i.test(streamUrl) ? streamUrl : undefined
-							}
+							desktopSrc={hasDirectUrl ? liveSrc("m3u8") : undefined}
 							sources={
 								liveKind === "mpegts"
-									? [
-											{
-												kind: "mpegts" as const,
-												src: withStreamCategory(
-													`/api/stream/live/${encodeURIComponent(id)}/${encodeURIComponent(channelId)}?ext=ts`,
-													categoryId,
-												),
-											},
-										]
+									? [{ kind: "mpegts" as const, src: liveSrc("ts") }]
 									: liveKind === "hls"
-										? [
-												{
-													kind: "hls" as const,
-													src: withStreamCategory(
-														`/api/stream/live/${encodeURIComponent(id)}/${encodeURIComponent(channelId)}?ext=m3u8`,
-														categoryId,
-													),
-												},
-											]
+										? [{ kind: "hls" as const, src: liveSrc("m3u8") }]
 										: [
-												{
-													kind: "hls" as const,
-													src: withStreamCategory(
-														`/api/stream/live/${encodeURIComponent(id)}/${encodeURIComponent(channelId)}?ext=m3u8`,
-														categoryId,
-													),
-												},
-												{
-													kind: "mpegts" as const,
-													src: withStreamCategory(
-														`/api/stream/live/${encodeURIComponent(id)}/${encodeURIComponent(channelId)}?ext=ts`,
-														categoryId,
-													),
-												},
+												{ kind: "hls" as const, src: liveSrc("m3u8") },
+												{ kind: "mpegts" as const, src: liveSrc("ts") },
 											]
 							}
 						/>
 					</div>
 
 					<div className="flex flex-wrap items-center justify-end gap-2 text-sm">
-						<CopyStreamButton url={streamUrl} />
-						<ExternalStreamLink
-							href={streamUrl}
-							label="Read the content in another player"
-						/>
+						{hasDirectUrl ? (
+							<>
+								<CopyStreamButton src={liveSrc("m3u8")} />
+								<ExternalStreamLink
+									href={directStreamHref(liveSrc("m3u8"), "redirect")}
+									label="Read the content in another player"
+								/>
+							</>
+						) : null}
 						<ItemActionButtons
 							playlistId={id}
 							itemId={channelId}

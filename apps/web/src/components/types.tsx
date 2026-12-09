@@ -171,7 +171,8 @@ export type UserItemStatus = {
 };
 
 export type CopyStreamButtonProps = {
-	url: string;
+	/** The stream route (proxy path); the provider's address is asked on click. */
+	src: string;
 };
 
 export type ExternalStreamLinkProps = {

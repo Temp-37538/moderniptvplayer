@@ -9,6 +9,7 @@ import { ItemActionButtons } from "@/components/item-action-buttons";
 import { ResumeEpisodeButton } from "@/components/resume-episode-button";
 import { SeasonsList } from "@/components/seasons-list";
 import type { PageProps } from "@/components/types";
+import { streamExtension } from "@/lib/direct-stream";
 import { toSafeImageSrc } from "@/lib/image-url";
 import {
 	formatEpisodeCode,
@@ -115,6 +116,24 @@ async function ShowDetailContent({ params }: PageProps) {
 						: "Play";
 	// The provider's value is untrusted: only a valid YouTube id gets an embed.
 	const trailerUrl = toYoutubeEmbedUrl(show.youtubeId);
+	// Episode addresses hold the playlist credentials: the browser only learns
+	// that an episode has a stream, in which container, and whether the stream
+	// route can give its http(s) address.
+	const seasons = (show.seasons ?? []).map((season) => ({
+		...season,
+		episodes: season.episodes?.map(({ url, ...episode }) => {
+			const address = url?.trim();
+			return {
+				...episode,
+				stream: address
+					? {
+							extension: streamExtension(address),
+							direct: /^https?:\/\//i.test(address),
+						}
+					: undefined,
+			};
+		}),
+	}));
 
 	return (
 		<div className="h-full overflow-y-auto scrollbar-thin scrollbar-thumb-rounded-lg scrollbar-thumb-border/50 scrollbar-track-border/20">
@@ -280,7 +299,7 @@ async function ShowDetailContent({ params }: PageProps) {
 
 						{show.seasons && show.seasons.length > 0 && (
 							<SeasonsList
-								seasons={show.seasons}
+								seasons={seasons}
 								playlistId={id}
 								categoryId={categoryId}
 								showId={showId}
