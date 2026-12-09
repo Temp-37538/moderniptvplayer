@@ -2,7 +2,6 @@ fixtures/
 target/
 node_modules/
 dist/
-Cargo.lock
 app-icon.png
 src-tauri/gen/
 src-tauri/icons/

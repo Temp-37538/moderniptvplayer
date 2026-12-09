@@ -18,7 +18,7 @@ la passerelle n'existe pas et le lecteur web reste utilisé.
 { "development": "http://localhost:3001", "production": "https://moderniptvplayer-web.vercel.app" }
 ```
 
-- Build de développement (`npm run tauri dev`) : `development`. Lance d'abord le
+- Build de développement (`pnpm tauri dev`) : `development`. Lance d'abord le
   site (`pnpm dev` à la racine du dépôt, port 3001).
 - Build de release : `production`. La valeur actuelle ouvre
   `https://moderniptvplayer-web.vercel.app`. Si `production` vaut `null`,
@@ -158,9 +158,9 @@ Page de test locale (`MODERNIPTV_BENCH=1`), ou le site si `site.json` le permet 
 
 ```powershell
 cd desktop
-npm install
-npm run setup        # génère les icônes (une fois)
-npm run tauri dev    # la première compilation Rust est longue
+pnpm install --ignore-workspace   # desktop/ n'est pas dans le workspace pnpm
+pnpm run setup                    # génère les icônes (une fois)
+pnpm tauri dev                    # la première compilation Rust est longue
 ```
 
 ## Tester
