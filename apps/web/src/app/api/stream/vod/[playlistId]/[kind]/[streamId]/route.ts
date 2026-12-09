@@ -13,6 +13,7 @@ import {
 	readEpisodeIds,
 } from "@/server/category-preference-policy";
 import {
+	directStreamResponse,
 	EXTENSION_PATTERN,
 	ID_PATTERN,
 	proxyUpstream,
@@ -163,10 +164,13 @@ export async function GET(request: NextRequest, { params }: Context) {
 		if (!target || target.kind !== expected) {
 			return streamError(404, "Stream not found.");
 		}
-		return proxyUpstream(request, target.url, {
-			userId: user.userId,
-			manifest: target.delivery === "hls",
-		});
+		return (
+			directStreamResponse(request, target.url) ??
+			proxyUpstream(request, target.url, {
+				userId: user.userId,
+				manifest: target.delivery === "hls",
+			})
+		);
 	}
 
 	// The upstream URL (with the credentials) is built here, from what is
@@ -176,8 +180,11 @@ export async function GET(request: NextRequest, { params }: Context) {
 		streamId,
 		extension: extension.toLowerCase(),
 	});
-	return proxyUpstream(request, upstreamUrl, {
-		userId: user.userId,
-		manifest: false,
-	});
+	return (
+		directStreamResponse(request, upstreamUrl) ??
+		proxyUpstream(request, upstreamUrl, {
+			userId: user.userId,
+			manifest: false,
+		})
+	);
 }

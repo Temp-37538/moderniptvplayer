@@ -71,6 +71,7 @@ type RouteState = {
 	m3uCalls: number;
 	xtreamClients: number;
 	proxyCalls: Array<{ url: string; userId: string; manifest: boolean }>;
+	directCalls: Array<{ url: string; mode: string }>;
 	streamUrls: Array<{ type: string; streamId: string; extension: string }>;
 	categoryChecks: CategoryCheck[];
 	showLoad: { showId?: string } | null;
@@ -158,6 +159,7 @@ function installState(): RouteState {
 		m3uCalls: 0,
 		xtreamClients: 0,
 		proxyCalls: [],
+		directCalls: [],
 		streamUrls: [],
 		categoryChecks: [],
 		showLoad: null,
@@ -220,6 +222,7 @@ async function play(
 		streamId?: string;
 		category?: string;
 		show?: string;
+		resolve?: "url" | "redirect";
 	},
 ) {
 	const streamId = input.streamId ?? (input.kind === "movie" ? MOVIE : EPISODE);
@@ -232,6 +235,9 @@ async function play(
 	}
 	if (input.show) {
 		url.searchParams.set("show", input.show);
+	}
+	if (input.resolve) {
+		url.searchParams.set("resolve", input.resolve);
 	}
 	const response = await GET(
 		{ nextUrl: url },
@@ -260,6 +266,7 @@ function playItem(state: RouteState, item: PlaybackKind, category?: string) {
 
 function assertNoUpstream(state: RouteState) {
 	assert.equal(state.proxyCalls.length, 0);
+	assert.equal(state.directCalls.length, 0);
 	assert.equal(state.streamUrls.length, 0);
 	assert.equal(state.xtreamClients, 0);
 	assert.equal(state.m3uCalls, 0);
@@ -620,5 +627,61 @@ test("M3U playback keeps category membership and does not build an Xtream URL", 
 	const denied = await play(state, { kind: "movie", category: VISIBLE });
 	assertDenied(denied.response, denied.text);
 	assert.equal(state.m3uCalls, 0);
+	assertNoUpstream(state);
+});
+
+test("resolve=url answers with the provider address and opens no proxy", async () => {
+	const state = installState();
+	state.movie = playbackKinds[0]?.detail([VISIBLE]);
+
+	const { response, text } = await play(state, {
+		kind: "movie",
+		category: VISIBLE,
+		resolve: "url",
+	});
+
+	assert.equal(response.status, 200);
+	assert.equal(
+		JSON.parse(text).url,
+		"http://upstream.example/movie/movie1.mp4",
+	);
+	assert.equal(state.proxyCalls.length, 0);
+	assert.deepEqual(state.directCalls, [
+		{ url: "http://upstream.example/movie/movie1.mp4", mode: "url" },
+	]);
+});
+
+test("resolve=redirect sends M3U playback to the entry address", async () => {
+	const state = installState();
+	state.playlist = playlist("M3U");
+	state.m3uTarget = {
+		url: "http://cdn.example/heat.mp4",
+		kind: "movie",
+		delivery: "file",
+	};
+
+	const { response } = await play(state, {
+		kind: "movie",
+		resolve: "redirect",
+	});
+
+	assert.equal(response.status, 302);
+	assert.equal(response.headers.get("location"), "http://cdn.example/heat.mp4");
+	assert.equal(state.proxyCalls.length, 0);
+});
+
+test("the provider address is denied like playback for a hidden category", async () => {
+	const state = installState();
+	state.hiddenIds = new Set([HIDDEN]);
+	restrict(state);
+	state.movie = playbackKinds[0]?.detail([HIDDEN]);
+
+	const { response, text } = await play(state, {
+		kind: "movie",
+		category: VISIBLE,
+		resolve: "url",
+	});
+
+	assertDenied(response, text);
 	assertNoUpstream(state);
 });

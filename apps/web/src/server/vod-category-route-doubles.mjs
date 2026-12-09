@@ -30,6 +30,17 @@ export async function proxyUpstream(_request, url, options) {
 	return new Response("upstream", { status: 200 });
 }
 
+export function directStreamResponse(request, url) {
+	const mode = request.nextUrl.searchParams.get("resolve");
+	if (mode !== "url" && mode !== "redirect") {
+		return null;
+	}
+	state().directCalls.push({ url, mode });
+	return mode === "url"
+		? Response.json({ url })
+		: new Response(null, { status: 302, headers: { Location: url } });
+}
+
 export async function getCachedPlaylistByUserAndId(userId, playlistId) {
 	const current = state();
 	current.playlistLoads += 1;
