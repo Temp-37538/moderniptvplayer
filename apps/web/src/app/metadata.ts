@@ -15,6 +15,7 @@ import { requireAuthenticatedUserId } from "@/server/auth-utils";
 import { isCategoryAvailableForUser } from "@/server/category-access";
 import { categoryKindForSection } from "@/server/category-preference-policy";
 import { getCachedPlaylistByUserAndId } from "@/server/xtream";
+import type { CatalogSection } from "@/lib/catalog-section";
 
 export const APP_NAME = "Modern IPTV Player";
 export const APP_DESCRIPTION =
@@ -28,8 +29,6 @@ type MetadataOptions = {
 	noIndex?: boolean;
 	image?: string;
 };
-
-type ContentSection = "channels" | "movies" | "series";
 
 function buildRobots(noIndex: boolean): Metadata["robots"] | undefined {
 	if (!noIndex) {
@@ -144,7 +143,7 @@ export const getPlaylistMetadataContext = cache(async (playlistId: string) => {
 });
 
 async function getSectionCategoriesCached(
-	section: ContentSection,
+	section: CatalogSection,
 	playlistId: string,
 	playlist: {
 		serverUrl: string;
@@ -163,7 +162,7 @@ async function getSectionCategoriesCached(
 }
 
 export const getCategoryMetadataContext = cache(
-	async (section: ContentSection, playlistId: string, categoryId: string) => {
+	async (section: CatalogSection, playlistId: string, categoryId: string) => {
 		const playlist = await getPlaylistMetadataContext(playlistId);
 
 		if (!playlist) {

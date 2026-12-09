@@ -1,5 +1,6 @@
 import { getCategoryMetadataContext } from "@/app/metadata";
 import { BreadcrumbLabel } from "@/components/breadcrumb-labels";
+import type { CatalogSection } from "@/lib/catalog-section";
 
 /**
  * Names the category crumb, and the item crumb when given, of a catalog page.
@@ -12,7 +13,7 @@ export async function CatalogCrumbs({
 	itemId,
 	itemName,
 }: {
-	section: "channels" | "movies" | "series";
+	section: CatalogSection;
 	playlistId: string;
 	categoryId: string;
 	itemId?: string;

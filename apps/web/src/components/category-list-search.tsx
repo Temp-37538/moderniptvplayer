@@ -12,8 +12,12 @@ import {
 	toggleCategoryHidden,
 	toggleCategoryPin,
 } from "@/server/category-preference-actions";
-import type { CategoryKind } from "@/server/category-preference-policy";
-import { Eye, EyeOff, Film, FolderOpen, Pin, Radio, Tv } from "lucide-react";
+import type { CatalogSection } from "@/lib/catalog-section";
+import {
+	type CategoryKind,
+	categoryKindForSection,
+} from "@/server/category-preference-policy";
+import { Eye, EyeOff, FolderOpen, Pin } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -398,92 +402,40 @@ function CategorySearchBase({
 	);
 }
 
-export function SeriesCategorySearch(props: CategorySearchProps) {
-	return (
-		<CategorySearchBase
-			{...props}
-			kind="series"
-			title="Series"
-			placeholder="Search a category"
-			emptyTitle="No categories found"
-			emptyDescription="This playlist has no series categories."
-			hrefPrefix="/dashboard/series"
-			Icon={Tv}
-		/>
-	);
-}
+// What each section calls its items, in "This playlist has no movie
+// categories." and "Search movies by category".
+const SECTION_NOUNS = {
+	channels: { title: "Channels", singular: "channel" },
+	movies: { title: "Movies", singular: "movie" },
+	series: { title: "Series", singular: "series" },
+} as const satisfies Record<CatalogSection, unknown>;
 
-export function MovieCategorySearch(props: CategorySearchProps) {
+/**
+ * A playlist's categories for one section: "browse" opens a category's
+ * titles, "search" opens a search inside the category.
+ */
+export function CategoryListSearch({
+	section,
+	mode,
+	...props
+}: CategorySearchProps & {
+	section: CatalogSection;
+	mode: "browse" | "search";
+}) {
+	const nouns = SECTION_NOUNS[section];
 	return (
 		<CategorySearchBase
 			{...props}
-			kind="movie"
-			title="Movies"
+			kind={categoryKindForSection(section)}
+			title={mode === "browse" ? nouns.title : `Search ${section} by category`}
 			placeholder="Search a category"
 			emptyTitle="No categories found"
-			emptyDescription="This playlist has no movie categories."
-			hrefPrefix="/dashboard/movies"
-			Icon={Film}
-		/>
-	);
-}
-
-export function TvCategorySearch(props: CategorySearchProps) {
-	return (
-		<CategorySearchBase
-			{...props}
-			kind="channel"
-			title="Channels"
-			placeholder="Search a category"
-			emptyTitle="No categories found"
-			emptyDescription="This playlist has no channel categories."
-			hrefPrefix="/dashboard/channels"
-			Icon={Radio}
-		/>
-	);
-}
-
-export function SearchSeriesCategorySearch(props: CategorySearchProps) {
-	return (
-		<CategorySearchBase
-			{...props}
-			kind="series"
-			title="Search series by category"
-			placeholder="Search a category"
-			emptyTitle="No categories found"
-			emptyDescription="This playlist has no series categories."
-			hrefPrefix="/dashboard/series/search"
-			Icon={Tv}
-		/>
-	);
-}
-
-export function SearchMovieCategorySearch(props: CategorySearchProps) {
-	return (
-		<CategorySearchBase
-			{...props}
-			kind="movie"
-			title="Search movies by category"
-			placeholder="Search a category"
-			emptyTitle="No categories found"
-			emptyDescription="This playlist has no movie categories."
-			hrefPrefix="/dashboard/movies/search"
-			Icon={Film}
-		/>
-	);
-}
-
-export function SearchTvCategorySearch(props: CategorySearchProps) {
-	return (
-		<CategorySearchBase
-			{...props}
-			kind="channel"
-			title="Search channels by category"
-			placeholder="Search a category"
-			emptyTitle="No categories found"
-			emptyDescription="This playlist has no channel categories."
-			hrefPrefix="/dashboard/channels/search"
-			Icon={Radio}
+			emptyDescription={`This playlist has no ${nouns.singular} categories.`}
+			hrefPrefix={
+				mode === "browse"
+					? `/dashboard/${section}`
+					: `/dashboard/${section}/search`
+			}
 		/>
 	);
 }
