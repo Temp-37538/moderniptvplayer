@@ -166,13 +166,19 @@ function readUpstreamStatus(
 	return Number.isInteger(status) && status > 0 ? status : undefined;
 }
 
+type ProbeProblem = {
+	reason: string;
+	/** The playlist server answered this server with an error. */
+	refusedByProvider: boolean;
+};
+
 /**
  * Why a stream that cannot play does not play. A refusal by the playlist
  * server (blocked IP, account limit...) and an undecodable codec look the same
  * to the video element, but only the first one answers with an HTTP error: ask
  * the proxy again, now that the player has let go of the connection.
  */
-async function probe(src: string): Promise<string | null> {
+async function probe(src: string): Promise<ProbeProblem | null> {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), 8000);
 	try {
@@ -194,7 +200,11 @@ async function probe(src: string): Promise<string | null> {
 			body?.upstreamStatus ? `provider answered ${body.upstreamStatus}` : "",
 			body?.code ?? "",
 		].filter(Boolean);
-		return `${body?.error ?? "The server refused the stream."} (${extra.join(", ")})`;
+		return {
+			reason: `${body?.error ?? "The server refused the stream."} (${extra.join(", ")})`,
+			refusedByProvider:
+				response.status === 502 && body?.upstreamStatus !== undefined,
+		};
 	} catch {
 		return null;
 	} finally {
@@ -215,7 +225,13 @@ async function diagnose(
 		}
 		const problem = await probe(source.src);
 		if (problem) {
-			return { reason: problem, technical, directBlocked: directFailed };
+			// Only then is the direct URL the way out, and only an https page
+			// blocks it.
+			const directBlocked =
+				directFailed &&
+				problem.refusedByProvider &&
+				window.location.protocol === "https:";
+			return { reason: problem.reason, technical, directBlocked };
 		}
 	}
 	return {
@@ -310,6 +326,8 @@ function WebVideoPlayer({
 	// The sources that have played at least once: only those reconnect after
 	// an HTTP refusal (a stream refused from the start stays refused).
 	const playedKeyRef = useRef("");
+	// The sources the user asked to play: the next one tried plays as well.
+	const playRequestedRef = useRef("");
 	const [failedKey, setFailedKey] = useState("");
 	const [failureDetail, setFailureDetail] = useState<
 		(FailureDetail & { key: string }) | null
@@ -515,7 +533,11 @@ function WebVideoPlayer({
 								return;
 							}
 							setFailedKey(sourcesKey);
-							setFailureDetail({ key: sourcesKey, reason: problem, technical });
+							setFailureDetail({
+								key: sourcesKey,
+								reason: problem.reason,
+								technical,
+							});
 						});
 						return;
 					}
@@ -531,7 +553,6 @@ function WebVideoPlayer({
 					key: sourcesKey,
 					...describeRefusal(refusal),
 					technical,
-					directBlocked: directFailed,
 				});
 				return;
 			}
@@ -543,9 +564,8 @@ function WebVideoPlayer({
 					if (!disposed) {
 						setFailureDetail({
 							key: sourcesKey,
-							reason: problem ?? reason,
+							reason: problem?.reason ?? reason,
 							technical,
-							directBlocked: directFailed,
 						});
 					}
 				});
@@ -585,6 +605,10 @@ function WebVideoPlayer({
 			}, LIVE_RETRY_RESET_AFTER_MS);
 		};
 		video.addEventListener("playing", onPlayingAgain);
+		const onPlayRequested = () => {
+			playRequestedRef.current = sourcesKey;
+		};
+		video.addEventListener("play", onPlayRequested);
 
 		const attachNative = () => {
 			video.src = source.src;
@@ -681,7 +705,7 @@ function WebVideoPlayer({
 				};
 			}
 
-			if (autoPlay || live) {
+			if (autoPlay || live || playRequestedRef.current === sourcesKey) {
 				// Browsers may refuse autoplay: the controls are there for that.
 				video.play().catch(() => {});
 			}
@@ -693,6 +717,7 @@ function WebVideoPlayer({
 			disposed = true;
 			video.removeEventListener("loadedmetadata", onLoadedMetadata);
 			video.removeEventListener("playing", onPlayingAgain);
+			video.removeEventListener("play", onPlayRequested);
 			window.clearTimeout(playedTimer);
 			teardown();
 			// Drops the connection to the proxy, hence to the provider: accounts
