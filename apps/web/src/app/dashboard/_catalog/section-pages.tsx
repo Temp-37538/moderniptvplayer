@@ -15,7 +15,7 @@ import {
 } from "@/server/category-access";
 import { categoryKindForSection } from "@/server/category-preference-policy";
 import { getPlaylistById } from "@/server/xtream";
-import type { Metadata } from "next";
+import type { Metadata, Route } from "next";
 import { notFound, redirect } from "next/navigation";
 
 // The pages of /dashboard/{channels,movies,series} and their /search pages
@@ -154,7 +154,7 @@ export async function SectionLanding({
 	if (!playlistId) {
 		return <NoPlaylistNotice />;
 	}
-	redirect(`${sectionPath(section, mode)}/${playlistId}`);
+	redirect(`${sectionPath(section, mode)}/${playlistId}` as Route);
 }
 
 // /dashboard/movies/<playlist> and /dashboard/movies/search/<playlist>.
