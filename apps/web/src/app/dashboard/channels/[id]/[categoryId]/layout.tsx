@@ -1,11 +1,11 @@
-import { ChannelListSkeletonNoSearchBar } from "@/components/skeletons";
+import { ChannelListSkeleton } from "@/components/skeletons";
 import { Suspense } from "react";
 
 export const instant = false;
 
 function Layout({ children }: { children: React.ReactNode }) {
 	return (
-		<Suspense fallback={<ChannelListSkeletonNoSearchBar count={24} />}>
+		<Suspense fallback={<ChannelListSkeleton count={24} />}>
 			{children}
 		</Suspense>
 	);

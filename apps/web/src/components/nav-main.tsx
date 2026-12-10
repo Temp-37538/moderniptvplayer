@@ -19,7 +19,7 @@ import { usePlaylistIdFromPath } from "@/hooks/use-playlist-id";
 import { ChevronRightIcon } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 
 type NavItem = {
@@ -74,10 +74,12 @@ export function NavMain({ items }: { items: NavItem[] }) {
 	const { playlistId } = usePlaylistIdFromPath();
 	const { setOpenMobile, openMobile } = useSidebar();
 
+	// The playlist id goes after the path, before any query:
+	// /dashboard/search?kind=movies becomes /dashboard/search/<id>?kind=movies.
 	function buildHref(url: string): Route {
-		if (!playlistId) return url as Route;
-		if (url.startsWith("/dashboard/")) return `${url}/${playlistId}` as Route;
-		return url as Route;
+		if (!playlistId || !url.startsWith("/dashboard/")) return url as Route;
+		const [path, query] = url.split("?");
+		return `${path}/${playlistId}${query ? `?${query}` : ""}` as Route;
 	}
 
 	return (
@@ -113,6 +115,22 @@ function NavMainItem({
 	setOpenMobile: (open: boolean) => void;
 }) {
 	const { state, setOpen: setSidebarOpen } = useSidebar();
+	const searchParams = useSearchParams();
+
+	// A link with a query (a filtered search) is active only on that page with
+	// the same filter; a plain link is active on its page and below it.
+	function isLinkActive(href: string) {
+		const [path, query] = href.split("?");
+		if (query) {
+			return (
+				pathname === path &&
+				[...new URLSearchParams(query)].every(
+					([key, value]) => searchParams.get(key) === value,
+				)
+			);
+		}
+		return pathname === path || pathname.startsWith(`${path}/`);
+	}
 
 	const [open, setOpen] = useState(false);
 
@@ -149,12 +167,7 @@ function NavMainItem({
 					<SidebarMenuSub className="flex min-h-0 overflow-hidden group-data-[collapsible=icon]:flex">
 						{item.items?.map((subItem) => {
 							const subHref = buildHref(subItem.url);
-							const isSearch = subItem.url.includes("/search");
-							const isActive = isSearch
-								? pathname === subHref || pathname.startsWith(`${subHref}/`)
-								: (pathname === subHref ||
-										pathname.startsWith(`${subHref}/`)) &&
-									!pathname.includes("/search");
+							const isActive = isLinkActive(subHref);
 
 							return (
 								<SidebarMenuSubItem key={subItem.title}>

@@ -1,7 +1,8 @@
 // The global search keeps its text and filter in the address, so Back from a
-// result and a reload show the same search again.
+// result, a reload and a link (/dashboard/search/<playlist>?kind=movies) show
+// the same search. The filter uses the section names of the URLs.
 
-export const SEARCH_KINDS = ["all", "channel", "movie", "series"] as const;
+export const SEARCH_KINDS = ["all", "channels", "movies", "series"] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
 
 export function parseSearchKind(value: string | null | undefined): SearchKind {

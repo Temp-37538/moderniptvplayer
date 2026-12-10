@@ -32,9 +32,6 @@ const PLAYLIST_SECTIONS = new Set([
 	"search",
 ]);
 
-/** Sections with a `/<section>/search/<playlistId>` branch. */
-const SEARCHABLE_SECTIONS = new Set(["channels", "movies", "series"]);
-
 const FIXED_CHILD_LABELS: Record<string, Record<string, string>> = {
 	addplaylist: { xtream: "Xtream Codes", m3u: "M3U URL" },
 	settings: { account: "Account", security: "Security" },
@@ -81,7 +78,6 @@ export function buildBreadcrumbs(
 		link: !SECTIONS_WITHOUT_PAGE.has(section),
 	});
 
-	let index = 2;
 	const fixedChild = FIXED_CHILD_LABELS[section]?.[parts[2] ?? ""];
 	if (fixedChild) {
 		crumbs.push({ href: hrefAt(2), label: fixedChild, link: true });
@@ -91,36 +87,17 @@ export function buildBreadcrumbs(
 		return crumbs;
 	}
 
-	// `/<section>/search/<playlistId>[/<categoryId>]` reads as the browse path
-	// it searches in, with "Search" last: Movies > My TV > Drama > Search.
-	const isSearch = SEARCHABLE_SECTIONS.has(section) && parts[2] === "search";
-	if (isSearch) {
-		index = 3;
-	}
-	const browseHref = (at: number) =>
-		isSearch
-			? `/${[...parts.slice(0, 2), ...parts.slice(3, at + 1)].join("/")}`
-			: hrefAt(at);
-
-	const name = playlistName(parts[index]);
+	const name = playlistName(parts[2]);
 	if (!name) {
 		return crumbs;
 	}
-	crumbs.push({ href: browseHref(index), label: name, link: true });
+	crumbs.push({ href: hrefAt(2), label: name, link: true });
 
-	for (let next = index + 1; next < parts.length; next += 1) {
-		const label = labels[hrefAt(next)] ?? labels[browseHref(next)];
+	for (let next = 3; next < parts.length; next += 1) {
+		const label = labels[hrefAt(next)];
 		if (label) {
-			crumbs.push({ href: browseHref(next), label, link: true });
+			crumbs.push({ href: hrefAt(next), label, link: true });
 		}
-	}
-
-	if (isSearch) {
-		crumbs.push({
-			href: hrefAt(parts.length - 1),
-			label: "Search",
-			link: true,
-		});
 	}
 
 	return crumbs;

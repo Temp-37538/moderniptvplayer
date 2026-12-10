@@ -8,7 +8,8 @@ import type { CatalogSection } from "@/lib/catalog-section";
 import { Film, Loader2, Radio, SearchIcon, Tv } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
-import type { ComponentType, ReactNode } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 
 const SEARCH_DEBOUNCE_MS = 300;
@@ -40,8 +41,8 @@ type CategoryItemSearchProps = {
 	section: CatalogSection;
 	playlistId: string;
 	categoryId: string;
-	/** Category name for the page title, when the page knows it. */
-	categoryName?: string | null;
+	/** The category's own page of titles, shown while nothing is searched. */
+	children: ReactNode;
 };
 
 type ImageWithFallbackProps = {
@@ -72,29 +73,10 @@ function ImageWithFallback({
 	);
 }
 
-const SECTION_CONFIG: Record<
-	CatalogSection,
-	{
-		title: string;
-		placeholder: string;
-		Icon: ComponentType<{ className?: string }>;
-	}
-> = {
-	channels: {
-		title: "Search channels",
-		placeholder: "Channel name",
-		Icon: Radio,
-	},
-	movies: {
-		title: "Search movies",
-		placeholder: "Movie title",
-		Icon: Film,
-	},
-	series: {
-		title: "Search series",
-		placeholder: "Series title",
-		Icon: Tv,
-	},
+const PLACEHOLDERS: Record<CatalogSection, string> = {
+	channels: "Search channels in this category",
+	movies: "Search movies in this category",
+	series: "Search series in this category",
 };
 
 async function readErrorMessage(response: Response) {
@@ -107,17 +89,24 @@ async function readErrorMessage(response: Response) {
 	return "Search request failed.";
 }
 
+/**
+ * The search field of a category page. While a search is typed, its results
+ * take the place of the page's own titles (the children).
+ */
 export function CategoryItemSearch({
 	section,
 	playlistId,
 	categoryId,
-	categoryName,
+	children,
 }: CategoryItemSearchProps) {
-	const [query, setQuery] = useState("");
+	const pathname = usePathname();
+	const searchParams = useSearchParams();
+	// Back from a result or a reload starts from the search in the address.
+	const [query, setQuery] = useState(() => searchParams.get("q") ?? "");
 	const [debouncedQuery, setDebouncedQuery] = useState("");
 	const [outcome, setOutcome] = useState<SearchOutcome | null>(null);
 
-	const { title, placeholder } = SECTION_CONFIG[section];
+	const placeholder = PLACEHOLDERS[section];
 	const normalizedQuery = query.trim();
 	const isQueryValid = normalizedQuery.length >= MIN_QUERY_LENGTH;
 	// Until the answer for what is typed now arrives (debounce included),
@@ -147,14 +136,14 @@ export function CategoryItemSearch({
 		}
 
 		const abortController = new AbortController();
-		const searchParams = new URLSearchParams({
+		const params = new URLSearchParams({
 			playlistId,
 			categoryId,
 			q: debouncedQuery,
 			limit: String(MAX_RESULTS),
 		});
 
-		fetch(`/api/${section}/search?${searchParams.toString()}`, {
+		fetch(`/api/${section}/search?${params.toString()}`, {
 			signal: abortController.signal,
 			cache: "no-store",
 		})
@@ -197,132 +186,138 @@ export function CategoryItemSearch({
 		};
 	}, [categoryId, debouncedQuery, playlistId, section]);
 
+	// Replaces the entry instead of adding one per key press.
+	function updateQuery(next: string) {
+		setQuery(next);
+		const params = new URLSearchParams(window.location.search);
+		if (next.trim()) {
+			params.set("q", next);
+		} else {
+			params.delete("q");
+		}
+		const value = params.toString();
+		window.history.replaceState(
+			null,
+			"",
+			value ? `${pathname}?${value}` : pathname,
+		);
+	}
+
 	return (
-		<div className="h-full flex flex-col gap-4">
+		<>
 			<div className="flex flex-col gap-3">
-				<div className="flex items-center gap-3">
-					<div className="space-y-2">
-						<h1 className="font-serif text-4xl leading-[1.05] tracking-tight text-balance break-words md:text-5xl">
-							{categoryName || title}
-						</h1>
-						<p className="text-sm text-muted-foreground">
-							{categoryName
-								? `Search ${section} in this category`
-								: "Search through this category only"}
-						</p>
-					</div>
-				</div>
-				<div className="relative w-full max-w-3xl">
+				<div className="relative w-full md:max-w-md">
 					<SearchIcon className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 opacity-50 select-none" />
 					<Input
+						type="search"
 						value={query}
-						onChange={(event) => setQuery(event.target.value)}
+						onChange={(event) => updateQuery(event.target.value)}
 						placeholder={placeholder}
-						aria-label={`Search ${section} in this category`}
-						className="h-12 pl-9 text-base"
+						aria-label={placeholder}
+						className="h-10 pl-9"
 					/>
 				</div>
-				<output aria-live="polite" className="min-h-5 text-sm">
-					{!isQueryValid ? null : isPending ? (
-						<span className="inline-flex items-center gap-2 text-muted-foreground">
-							<Loader2 className="size-4 animate-spin" />
-							Searching...
-						</span>
-					) : error ? (
-						<span className="text-red-500">{error}</span>
-					) : (
-						<span className="text-muted-foreground">
-							{items.length} result{items.length === 1 ? "" : "s"}
-						</span>
-					)}
-				</output>
+				{isQueryValid ? (
+					<output aria-live="polite" className="min-h-5 text-sm">
+						{isPending ? (
+							<span className="inline-flex items-center gap-2 text-muted-foreground">
+								<Loader2 className="size-4 animate-spin" />
+								Searching...
+							</span>
+						) : error ? (
+							<span className="text-red-500">{error}</span>
+						) : items.length > 0 ? (
+							// No count above "No results": the empty block says it.
+							<span className="text-muted-foreground">
+								{items.length} result{items.length === 1 ? "" : "s"}
+							</span>
+						) : null}
+					</output>
+				) : null}
 			</div>
 
-			<div
-				aria-busy={isPending}
-				className={`flex-1 scroll-to-edge overflow-y-auto pb-10 transition-opacity ${
-					isPending ? "opacity-60" : ""
-				}`}
-			>
-				{!isQueryValid ? (
-					<EmptyState
-						title="Start typing to search"
-						description={`Type at least ${MIN_QUERY_LENGTH} characters.`}
-					/>
-				) : items.length === 0 ? (
-					isPending || error ? null : (
-						<EmptyState
-							title="No results"
-							description="Try another term in this category."
-						/>
-					)
-				) : section === "channels" ? (
-					<ul className="grid grid-cols-2 gap-x-4 gap-y-6 min-[480px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8">
-						{items.map((item) => {
-							const safeLogoSrc = toSafeImageSrc(item.logo);
-							return (
-								<li key={item.id}>
+			{!isQueryValid ? (
+				children
+			) : (
+				<div
+					aria-busy={isPending}
+					className={`transition-opacity ${isPending ? "opacity-60" : ""}`}
+				>
+					{items.length === 0 ? (
+						isPending || error ? null : (
+							<EmptyState
+								title="No results"
+								description="Try another term in this category."
+							/>
+						)
+					) : section === "channels" ? (
+						<ul className="grid grid-cols-2 gap-x-4 gap-y-6 min-[480px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8">
+							{items.map((item) => {
+								const safeLogoSrc = toSafeImageSrc(item.logo);
+								return (
+									<li key={item.id}>
+										<Link
+											href={
+												`/dashboard/channels/${playlistId}/${item.categoryId}/${item.id}` as Route
+											}
+											className="group block outline-none"
+										>
+											<div className="flex aspect-video items-center justify-center overflow-hidden rounded-md bg-muted/40 transition-colors group-hover:bg-muted/80 group-focus-visible:ring-2 group-focus-visible:ring-ring">
+												<ImageWithFallback
+													src={safeLogoSrc}
+													alt=""
+													className="size-full object-contain p-[18%]"
+													fallback={
+														<Radio className="size-6 text-muted-foreground/50" />
+													}
+												/>
+											</div>
+											<h3 className="mt-2 truncate text-sm font-medium">
+												{item.name}
+											</h3>
+										</Link>
+									</li>
+								);
+							})}
+						</ul>
+					) : (
+						<div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+							{items.map((item) => {
+								const safePosterSrc = toSafeImageSrc(item.poster);
+								return (
 									<Link
+										key={item.id}
 										href={
-											`/dashboard/channels/${playlistId}/${item.categoryId}/${item.id}` as Route
+											`/dashboard/${section}/${playlistId}/${item.categoryId}/${item.id}` as Route
 										}
-										className="group block outline-none"
+										className="group"
 									>
-										<div className="flex aspect-video items-center justify-center overflow-hidden rounded-md bg-muted/40 transition-colors group-hover:bg-muted/80 group-focus-visible:ring-2 group-focus-visible:ring-ring">
+										<div className="relative aspect-2/3 overflow-hidden rounded-xl bg-muted border border-border/30">
 											<ImageWithFallback
-												src={safeLogoSrc}
-												alt=""
-												className="size-full object-contain p-[18%]"
+												src={safePosterSrc}
+												alt={item.name}
+												className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
 												fallback={
-													<Radio className="size-6 text-muted-foreground/50" />
+													<div className="flex items-center justify-center size-full text-muted-foreground">
+														{section === "movies" ? (
+															<Film className="size-10 opacity-50" />
+														) : (
+															<Tv className="size-10 opacity-50" />
+														)}
+													</div>
 												}
 											/>
 										</div>
-										<h3 className="mt-2 truncate text-sm font-medium">
+										<h3 className="mt-2 text-sm font-medium leading-tight line-clamp-2 group-hover:text-primary transition-colors">
 											{item.name}
 										</h3>
 									</Link>
-								</li>
-							);
-						})}
-					</ul>
-				) : (
-					<div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
-						{items.map((item) => {
-							const safePosterSrc = toSafeImageSrc(item.poster);
-							return (
-								<Link
-									key={item.id}
-									href={
-										`/dashboard/${section}/${playlistId}/${item.categoryId}/${item.id}` as Route
-									}
-									className="group"
-								>
-									<div className="relative aspect-2/3 overflow-hidden rounded-xl bg-muted border border-border/30">
-										<ImageWithFallback
-											src={safePosterSrc}
-											alt={item.name}
-											className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
-											fallback={
-												<div className="flex items-center justify-center size-full text-muted-foreground">
-													{section === "movies" ? (
-														<Film className="size-10 opacity-50" />
-													) : (
-														<Tv className="size-10 opacity-50" />
-													)}
-												</div>
-											}
-										/>
-									</div>
-									<h3 className="mt-2 text-sm font-medium leading-tight line-clamp-2 group-hover:text-primary transition-colors">
-										{item.name}
-									</h3>
-								</Link>
-							);
-						})}
-					</div>
-				)}
-			</div>
-		</div>
+								);
+							})}
+						</div>
+					)}
+				</div>
+			)}
+		</>
 	);
 }

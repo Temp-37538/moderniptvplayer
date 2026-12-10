@@ -403,39 +403,28 @@ function CategorySearchBase({
 }
 
 // What each section calls its items, in "This playlist has no movie
-// categories." and "Search movies by category".
+// categories.".
 const SECTION_NOUNS = {
 	channels: { title: "Channels", singular: "channel" },
 	movies: { title: "Movies", singular: "movie" },
 	series: { title: "Series", singular: "series" },
 } as const satisfies Record<CatalogSection, unknown>;
 
-/**
- * A playlist's categories for one section: "browse" opens a category's
- * titles, "search" opens a search inside the category.
- */
+/** A playlist's categories for one section, each opening its titles. */
 export function CategoryListSearch({
 	section,
-	mode,
 	...props
-}: CategorySearchProps & {
-	section: CatalogSection;
-	mode: "browse" | "search";
-}) {
+}: CategorySearchProps & { section: CatalogSection }) {
 	const nouns = SECTION_NOUNS[section];
 	return (
 		<CategorySearchBase
 			{...props}
 			kind={categoryKindForSection(section)}
-			title={mode === "browse" ? nouns.title : `Search ${section} by category`}
+			title={nouns.title}
 			placeholder="Search a category"
 			emptyTitle="No categories found"
 			emptyDescription={`This playlist has no ${nouns.singular} categories.`}
-			hrefPrefix={
-				mode === "browse"
-					? `/dashboard/${section}`
-					: `/dashboard/${section}/search`
-			}
+			hrefPrefix={`/dashboard/${section}`}
 		/>
 	);
 }
