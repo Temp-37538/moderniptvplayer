@@ -110,7 +110,7 @@ function SidebarContent({ children }: { children: React.ReactNode }) {
 						</Button>
 					</div>
 				</header>
-				<div className="flex flex-1 flex-col gap-4 overflow-hidden px-6 pt-6 md:px-8 lg:px-10">
+				<div className="flex flex-1 flex-col gap-4 overflow-hidden px-(--page-gutter) pt-6 [--page-gutter:--spacing(6)] md:[--page-gutter:--spacing(8)] lg:[--page-gutter:--spacing(10)]">
 					{children}
 				</div>
 			</SidebarInset>

@@ -299,7 +299,7 @@ export function GlobalSearch({
 				</fieldset>
 			</div>
 
-			<div className="min-h-0 flex-1 overflow-y-auto pb-10">
+			<div className="min-h-0 flex-1 scroll-to-edge overflow-y-auto pb-10">
 				{!queryIsValid ? (
 					<EmptyState
 						title="Start typing to search"

@@ -74,9 +74,9 @@ export const sidebarData = {
 			icon: <TvIcon />,
 			isActive: true,
 			items: [
-				{ title: "Browse TV channels", url: "/dashboard/channels" },
+				{ title: "Browse channels", url: "/dashboard/channels" },
 				{
-					title: "Search TV channels by category",
+					title: "Search by category",
 					url: "/dashboard/channels/search",
 				},
 			],
@@ -86,8 +86,8 @@ export const sidebarData = {
 			url: "#",
 			icon: <FilmIcon />,
 			items: [
-				{ title: "Browse movie categories", url: "/dashboard/movies" },
-				{ title: "Search movies by category", url: "/dashboard/movies/search" },
+				{ title: "Browse categories", url: "/dashboard/movies" },
+				{ title: "Search by category", url: "/dashboard/movies/search" },
 			],
 		},
 		{
@@ -95,8 +95,8 @@ export const sidebarData = {
 			url: "#",
 			icon: <ClapperboardIcon />,
 			items: [
-				{ title: "Browse series categories", url: "/dashboard/series" },
-				{ title: "Search series by category", url: "/dashboard/series/search" },
+				{ title: "Browse categories", url: "/dashboard/series" },
+				{ title: "Search by category", url: "/dashboard/series/search" },
 			],
 		},
 	] as NavItem[],

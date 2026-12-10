@@ -436,7 +436,7 @@ function PlaylistListSkeleton({ count = 2 }: { count?: number }) {
  */
 export function HomeSkeleton() {
 	return (
-		<div className="space-y-10 pb-6">
+		<div className="max-w-4xl space-y-10 pb-6">
 			<div>
 				<div className="flex h-[2.3625rem] items-center md:h-[3.15rem]">
 					<Skeleton className="h-8 w-56 md:h-10 md:w-72" />

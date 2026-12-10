@@ -140,7 +140,7 @@ async function HomeContent() {
 		playlists.find((p) => p.id === activeCookie)?.id ?? playlists[0].id;
 
 	return (
-		<div className="space-y-10 pb-6">
+		<div className="max-w-4xl space-y-10 pb-6">
 			<header>
 				<h1 className="font-serif text-4xl leading-[1.05] tracking-tight md:text-5xl">
 					Welcome back
@@ -215,7 +215,7 @@ async function HomeContent() {
 
 function Page() {
 	return (
-		<div className="-m-1 flex h-full flex-col overflow-x-hidden overflow-y-auto p-1">
+		<div className="-my-1 -ml-1 flex h-full scroll-to-edge flex-col overflow-x-hidden overflow-y-auto py-1 pl-1">
 			<Suspense fallback={<HomeSkeleton />}>
 				<HomeContent />
 			</Suspense>
