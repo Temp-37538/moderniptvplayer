@@ -75,7 +75,7 @@ async function ShowDetailContent({ params }: PageProps) {
 
 	await assertCategoryAvailable(id, "series", categoryId);
 
-	const show = await getCachedShow(id, playlist, showId);
+	const show = await getCachedShow(id, showId);
 
 	if (!show) {
 		notFound();

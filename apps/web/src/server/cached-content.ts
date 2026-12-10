@@ -36,17 +36,6 @@ import {
 	getShowSafe,
 } from "@/server/xtream";
 
-/**
- * @deprecated Kept so existing call sites keep compiling. Credentials are now
- * resolved server-side from `playlistId`, so they never become part of a
- * `use cache` key or value. The argument is ignored.
- */
-type LegacyPlaylistArgument = {
-	serverUrl: string;
-	username: string;
-	password: string;
-};
-
 const MOVIE_FETCH_MAX_ATTEMPTS = 3;
 const MOVIE_FETCH_RETRY_DELAY_MS = 150;
 
@@ -204,28 +193,6 @@ async function loadChannel(
 	})) as StandardXtreamChannel | null;
 }
 
-async function loadMovies(
-	userId: string,
-	playlistId: string,
-	categoryId: string,
-	page: number,
-	limit: number,
-) {
-	"use cache";
-	cacheLife("hours");
-	cacheTag(getMoviesCacheTag(playlistId, categoryId, page));
-	cacheTag(getPlaylistParentTag(playlistId));
-	const playlist = await resolvePlaylist(userId, playlistId);
-	if (playlist.source === "M3U") {
-		return m3uMovies(playlist, categoryId, page, limit);
-	}
-	return (await createXtreamClient(playlist).getMovies({
-		categoryId,
-		page,
-		limit,
-	})) as StandardXtreamMovieListing[];
-}
-
 async function loadMovie(
 	userId: string,
 	playlistId: string,
@@ -267,28 +234,6 @@ async function loadMovie(
 	}
 
 	throw lastError;
-}
-
-async function loadShows(
-	userId: string,
-	playlistId: string,
-	categoryId: string,
-	page: number,
-	limit: number,
-) {
-	"use cache";
-	cacheLife("hours");
-	cacheTag(getShowsCacheTag(playlistId, categoryId, page));
-	cacheTag(getPlaylistParentTag(playlistId));
-	const playlist = await resolvePlaylist(userId, playlistId);
-	if (playlist.source === "M3U") {
-		return m3uShows(playlist, categoryId, page, limit);
-	}
-	return (await createXtreamClient(playlist).getShows({
-		categoryId,
-		page,
-		limit,
-	})) as unknown as Array<Omit<StandardXtreamShow, "seasons">>;
 }
 
 // Category pages also need the size of the category. Xtream returns the whole
@@ -397,30 +342,20 @@ async function loadXtreamMembershipRows(
 	return toMembershipRows(items);
 }
 
-export async function getCachedMovieCategories(
-	playlistId: string,
-	_playlist?: LegacyPlaylistArgument,
-) {
+export async function getCachedMovieCategories(playlistId: string) {
 	return loadMovieCategories(await requireAuthenticatedUserId(), playlistId);
 }
 
-export async function getCachedSeriesCategories(
-	playlistId: string,
-	_playlist?: LegacyPlaylistArgument,
-) {
+export async function getCachedSeriesCategories(playlistId: string) {
 	return loadSeriesCategories(await requireAuthenticatedUserId(), playlistId);
 }
 
-export async function getCachedChannelCategories(
-	playlistId: string,
-	_playlist?: LegacyPlaylistArgument,
-) {
+export async function getCachedChannelCategories(playlistId: string) {
 	return loadChannelCategories(await requireAuthenticatedUserId(), playlistId);
 }
 
 export async function getCachedChannels(
 	playlistId: string,
-	_playlist: LegacyPlaylistArgument | undefined,
 	categoryId: string,
 	page: number,
 	limit: number,
@@ -434,7 +369,6 @@ export async function getCachedChannels(
 
 export async function getCachedChannel(
 	playlistId: string,
-	_playlist: LegacyPlaylistArgument | undefined,
 	categoryId: string,
 	channelId: string,
 ) {
@@ -445,40 +379,11 @@ export async function getCachedChannel(
 	return loadChannel(userId, playlistId, categoryId, channelId);
 }
 
-export async function getCachedMovies(
-	playlistId: string,
-	_playlist: LegacyPlaylistArgument | undefined,
-	categoryId: string,
-	page: number,
-	limit: number,
-) {
-	const userId = await requireAuthenticatedUserId();
-	if (!(await categoryContentAllowed(playlistId, "movie", categoryId))) {
-		return [];
-	}
-	return loadMovies(userId, playlistId, categoryId, page, limit);
-}
-
 export async function getCachedMovie(
 	playlistId: string,
-	_playlist: LegacyPlaylistArgument | undefined,
 	movieId: string,
 ): Promise<StandardXtreamMovie | null> {
 	return loadMovie(await requireAuthenticatedUserId(), playlistId, movieId);
-}
-
-export async function getCachedShows(
-	playlistId: string,
-	_playlist: LegacyPlaylistArgument | undefined,
-	categoryId: string,
-	page: number,
-	limit: number,
-) {
-	const userId = await requireAuthenticatedUserId();
-	if (!(await categoryContentAllowed(playlistId, "series", categoryId))) {
-		return [];
-	}
-	return loadShows(userId, playlistId, categoryId, page, limit);
 }
 
 /** A category page for the browse pages, with the size of the category. */
@@ -521,11 +426,7 @@ export async function getCachedShowsPage(
 	return loadShowsPage(userId, playlistId, categoryId, page, limit);
 }
 
-export async function getCachedShow(
-	playlistId: string,
-	_playlist: LegacyPlaylistArgument | undefined,
-	showId: string,
-) {
+export async function getCachedShow(playlistId: string, showId: string) {
 	return loadShow(await requireAuthenticatedUserId(), playlistId, showId);
 }
 

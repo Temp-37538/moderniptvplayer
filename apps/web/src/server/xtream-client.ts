@@ -261,11 +261,6 @@ export class SafeXtream {
 		return `${this.baseUrl}/live/${user}/${pass}/${id}.${extension}`;
 	}
 
-	async getProfile() {
-		const data = toRecord(await this.#get("get_profile"));
-		return this.#serialize("profile", data.user_info);
-	}
-
 	async getAccountInfo(): Promise<XtreamAccountInfo> {
 		const url = `${this.baseUrl}/player_api.php?username=${enc(
 			this.#username,
@@ -277,11 +272,6 @@ export class SafeXtream {
 			}),
 		);
 		return toRecord(data.user_info) as XtreamAccountInfo;
-	}
-
-	async getServerInfo() {
-		const data = toRecord(await this.#get("get_server_info"));
-		return this.#serialize("serverInfo", data.server_info);
 	}
 
 	async getChannelCategories() {
@@ -431,30 +421,6 @@ export class SafeXtream {
 		await this.#ensureProfile();
 		const data = await this.#get("get_series_info", { series_id: showId });
 		return structuredClone(data);
-	}
-
-	async getShow({ showId }: { showId: string }) {
-		const data = toRecord(await this.getSeriesInfoRaw(showId));
-		const info = toRecord(data.info);
-		if (info.name === null) {
-			throw new Error("Show Not Found");
-		}
-		info.series_id = Number(showId);
-		const episodes = toRecord(data.episodes);
-		for (const seasonKey of Object.keys(episodes)) {
-			const list = episodes[seasonKey];
-			if (!Array.isArray(list)) {
-				continue;
-			}
-			for (const episode of list as RawRecord[]) {
-				episode.url = this.generateStreamUrl({
-					type: "episode",
-					streamId: toId(episode.id),
-					extension: toId(episode.container_extension) || "mp4",
-				});
-			}
-		}
-		return this.#serialize("show", { ...data, info });
 	}
 
 	async getShortEPG({

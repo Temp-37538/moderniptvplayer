@@ -415,7 +415,7 @@ async function resolveShow(row: {
 	}
 	let show: Awaited<ReturnType<typeof getCachedShow>> | null;
 	try {
-		show = await getCachedShow(row.playlistId, undefined, row.showId);
+		show = await getCachedShow(row.playlistId, row.showId);
 	} catch {
 		// An unfinished episode can still be opened from the row we stored.
 		// A finished one has no next episode unless the catalog says so.

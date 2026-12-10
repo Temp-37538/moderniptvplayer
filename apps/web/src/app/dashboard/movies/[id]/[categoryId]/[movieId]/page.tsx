@@ -78,7 +78,7 @@ async function MovieDetailContent({ params }: PageProps) {
 
 	await assertCategoryAvailable(id, "movie", categoryId);
 
-	const movie = await getCachedMovie(id, playlist, movieId);
+	const movie = await getCachedMovie(id, movieId);
 
 	if (!movie) {
 		notFound();

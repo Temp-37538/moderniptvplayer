@@ -330,24 +330,15 @@ async function loadSavedCategoryIds(
 ): Promise<readonly string[] | null> {
 	try {
 		if (target.kind === "movie") {
-			const movie = await getCachedMovie(
-				target.playlistId,
-				undefined,
-				target.itemId,
-			);
+			const movie = await getCachedMovie(target.playlistId, target.itemId);
 			return movie ? readCategoryIds(movie) : null;
 		}
 		if (target.kind === "series") {
-			const show = await getCachedShow(
-				target.playlistId,
-				undefined,
-				target.itemId,
-			);
+			const show = await getCachedShow(target.playlistId, target.itemId);
 			return show ? readCategoryIds(show) : null;
 		}
 		const channel = await getCachedChannel(
 			target.playlistId,
-			undefined,
 			target.categoryId,
 			target.itemId,
 		);

@@ -140,10 +140,6 @@ const SAFE_ADULT_PHRASES = [
 const AGE_MARKER =
 	/(?:^|\s)(?:18\+|18 plus|\+18|plus 18|plus18|18plus|21\+|21 plus|\+21|plus 21|plus21|21plus|fsk 18|fsk18|r18)(?:\s|$)/;
 
-export function isCategoryKind(value: string): value is CategoryKind {
-	return (CATEGORY_KINDS as readonly string[]).includes(value);
-}
-
 export function categoryKindForSection(section: CatalogSection): CategoryKind {
 	if (section === "channels") {
 		return "channel";

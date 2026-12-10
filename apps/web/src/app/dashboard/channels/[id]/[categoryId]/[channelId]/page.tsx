@@ -68,7 +68,7 @@ async function ChannelDetailContent({ params }: PageProps) {
 
 	await assertCategoryAvailable(id, "channel", categoryId);
 
-	const channel = await getCachedChannel(id, playlist, categoryId, channelId);
+	const channel = await getCachedChannel(id, categoryId, channelId);
 
 	if (!channel) {
 		notFound();

@@ -78,7 +78,6 @@ export async function GET(request: NextRequest, { params }: Context) {
 			try {
 				channel = await getCachedChannel(
 					playlistId,
-					undefined,
 					category.categoryId,
 					channelId,
 				);

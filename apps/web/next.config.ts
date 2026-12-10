@@ -1,4 +1,3 @@
-import "@moderniptvplayer/env/web";
 import type { NextConfig } from "next";
 
 // Conservative on purpose: no script-src/style-src, which would need a

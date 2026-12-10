@@ -1,5 +1,3 @@
-export type PlaylistSourceKind = "XTREAM" | "M3U";
-
 export function isM3uSource(source: string | null | undefined): boolean {
 	return source === "M3U";
 }

@@ -70,7 +70,7 @@ const seasonInputSchema = z.object({
 async function loadPlayable(playlistId: string, showId: string) {
 	let show: Awaited<ReturnType<typeof getCachedShow>>;
 	try {
-		show = await getCachedShow(playlistId, undefined, showId);
+		show = await getCachedShow(playlistId, showId);
 	} catch {
 		throw new Error("Show not found");
 	}
