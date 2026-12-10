@@ -108,7 +108,7 @@ async function MovieDetailContent({ params }: PageProps) {
 	// The provider's value is untrusted: only a valid YouTube id gets an embed.
 	const trailerId = parseYoutubeId(movie.youtubeId);
 	return (
-		<div className="h-full overflow-y-auto scrollbar-thin scrollbar-thumb-rounded-lg scrollbar-thumb-border/50 scrollbar-track-border/20">
+		<div className="h-full overflow-y-auto">
 			<BreadcrumbLabel
 				href={`/dashboard/movies/${id}/${categoryId}`}
 				label={categoryContext?.categoryName}

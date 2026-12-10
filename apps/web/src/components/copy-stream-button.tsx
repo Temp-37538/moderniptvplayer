@@ -76,7 +76,7 @@ export function CopyStreamButton({
 		<button
 			type="button"
 			aria-label={label}
-			title={tooltip ? undefined : label}
+			data-tooltip={tooltip ? undefined : label}
 			className="inline-flex cursor-pointer items-center justify-center size-8 rounded-[min(var(--radius-md),10px)] hover:bg-muted transition-colors"
 			onClick={() => {
 				void handleCopy();

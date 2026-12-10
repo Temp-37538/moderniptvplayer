@@ -4,6 +4,7 @@ import {
 	SettingsSkeleton,
 } from "@/components/skeletons";
 import { getQueryClient } from "@/lib/query-client";
+import { withoutSessionToken } from "@/lib/session-state";
 import { viewPaths } from "@better-auth-ui/core";
 import { ensureSession } from "@better-auth-ui/react/server";
 import { auth } from "@moderniptvplayer/auth";
@@ -25,7 +26,7 @@ export default async function SettingsPage({ params }: { params: Params }) {
 
 	return (
 		<Suspense fallback={fallback}>
-			<div className="h-full overflow-y-auto scrollbar-thin scrollbar-thumb-rounded-lg scrollbar-thumb-border/50 scrollbar-track-border/20">
+			<div className="h-full overflow-y-auto">
 				<SettingsContent params={params} />
 			</div>
 		</Suspense>
@@ -52,7 +53,7 @@ async function SettingsContent({ params }: { params: Params }) {
 	}
 
 	return (
-		<HydrationBoundary state={dehydrate(queryClient)}>
+		<HydrationBoundary state={withoutSessionToken(dehydrate(queryClient))}>
 			<div className="w-full max-w-3xl mx-auto pb-6">
 				{/* Tabs above the panel up to lg, beside it from lg up. */}
 				<Settings path={path} className="max-lg:flex-col" />
