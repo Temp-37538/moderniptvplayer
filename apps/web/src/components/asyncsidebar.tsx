@@ -4,6 +4,7 @@ import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getQueryClient } from "@/lib/query-client";
+import { withoutSessionToken } from "@/lib/session-state";
 import { fetchPlaylists } from "@/server/queries";
 import Sidebar from "./sidebar";
 
@@ -25,7 +26,7 @@ export async function AsyncSidebar({
 	const playlists = await fetchPlaylists();
 
 	return (
-		<HydrationBoundary state={dehydrate(queryClient)}>
+		<HydrationBoundary state={withoutSessionToken(dehydrate(queryClient))}>
 			<Sidebar playlists={playlists}>{children}</Sidebar>
 		</HydrationBoundary>
 	);

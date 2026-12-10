@@ -58,7 +58,8 @@ export function ActiveSession({ activeSession }: ActiveSessionProps) {
 		},
 	);
 
-	const isCurrentSession = activeSession.token === session?.session.token;
+	// By id: the session sent with the page has no token.
+	const isCurrentSession = activeSession.id === session?.session.id;
 	const ua = Bowser.parse(activeSession.userAgent || "");
 	const isMobile =
 		ua.platform.type === "mobile" || ua.platform.type === "tablet";
