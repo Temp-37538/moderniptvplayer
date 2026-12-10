@@ -571,7 +571,7 @@ export async function getShowSafe(
 			if (!episode?.id) {
 				continue;
 			}
-			episode.url = xtream.generateStreamUrl({
+			episode.url = xtream.vodAddressWithoutCredentials({
 				type: "episode",
 				streamId: episode.id,
 				extension: episode.container_extension ?? "mp4",
