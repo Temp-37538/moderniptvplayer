@@ -15,7 +15,7 @@ export function PageContainer({
 	className?: string;
 }) {
 	return (
-		<div className="h-full overflow-y-auto">
+		<div className="h-full scroll-to-edge overflow-y-auto">
 			<div
 				className={cn(
 					"w-full space-y-6 pb-6",

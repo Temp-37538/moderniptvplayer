@@ -240,7 +240,7 @@ export function CategoryItemSearch({
 
 			<div
 				aria-busy={isPending}
-				className={`flex-1 overflow-y-auto pb-10 transition-opacity ${
+				className={`flex-1 scroll-to-edge overflow-y-auto pb-10 transition-opacity ${
 					isPending ? "opacity-60" : ""
 				}`}
 			>

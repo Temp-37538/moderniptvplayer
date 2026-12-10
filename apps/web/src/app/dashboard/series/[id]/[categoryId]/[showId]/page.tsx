@@ -144,7 +144,7 @@ async function ShowDetailContent({ params }: PageProps) {
 	}));
 
 	return (
-		<div className="h-full overflow-y-auto">
+		<div className="h-full scroll-to-edge overflow-y-auto">
 			<BreadcrumbLabel
 				href={`/dashboard/series/${id}/${categoryId}`}
 				label={categoryContext?.categoryName}

@@ -26,7 +26,7 @@ export default async function SettingsPage({ params }: { params: Params }) {
 
 	return (
 		<Suspense fallback={fallback}>
-			<div className="h-full overflow-y-auto">
+			<div className="h-full scroll-to-edge overflow-y-auto">
 				<SettingsContent params={params} />
 			</div>
 		</Suspense>

@@ -256,7 +256,7 @@ function CategorySearchBase({
 				</div>
 			</div>
 			<div
-				className={`-m-1 flex-1 overflow-y-auto ${lockPending ? "pointer-events-none opacity-60" : ""}`}
+				className={`-my-1 -ml-1 flex-1 scroll-to-edge overflow-y-auto ${lockPending ? "pointer-events-none opacity-60" : ""}`}
 			>
 				{/* A typographic index: names in columns, item counts on the
 				    right, pin and hide revealed on hover or focus (always on
