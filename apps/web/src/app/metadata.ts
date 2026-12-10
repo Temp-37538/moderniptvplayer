@@ -145,19 +145,14 @@ export const getPlaylistMetadataContext = cache(async (playlistId: string) => {
 async function getSectionCategoriesCached(
 	section: CatalogSection,
 	playlistId: string,
-	playlist: {
-		serverUrl: string;
-		username: string;
-		password: string;
-	},
 ): Promise<StandardXtreamCategory[]> {
 	switch (section) {
 		case "channels":
-			return getCachedChannelCategories(playlistId, playlist);
+			return getCachedChannelCategories(playlistId);
 		case "movies":
-			return getCachedMovieCategories(playlistId, playlist);
+			return getCachedMovieCategories(playlistId);
 		case "series":
-			return getCachedSeriesCategories(playlistId, playlist);
+			return getCachedSeriesCategories(playlistId);
 	}
 }
 
@@ -172,11 +167,7 @@ export const getCategoryMetadataContext = cache(
 		const userId = await requireAuthenticatedUserId();
 
 		try {
-			const categories = await getSectionCategoriesCached(
-				section,
-				playlistId,
-				playlist,
-			);
+			const categories = await getSectionCategoriesCached(section, playlistId);
 			const category = categories.find((entry) => entry.id === categoryId);
 			const allowed = await isCategoryAvailableForUser(
 				userId,
@@ -208,12 +199,7 @@ export const getChannelMetadataContext = cache(
 		}
 
 		try {
-			const channel = await getCachedChannel(
-				playlistId,
-				playlist,
-				categoryId,
-				channelId,
-			);
+			const channel = await getCachedChannel(playlistId, categoryId, channelId);
 
 			return {
 				playlist,
@@ -237,7 +223,7 @@ export const getMovieMetadataContext = cache(
 		}
 
 		try {
-			const movie = await getCachedMovie(playlistId, playlist, movieId);
+			const movie = await getCachedMovie(playlistId, movieId);
 
 			return {
 				playlist,
@@ -261,7 +247,7 @@ export const getShowMetadataContext = cache(
 		}
 
 		try {
-			const show = await getCachedShow(playlistId, playlist, showId);
+			const show = await getCachedShow(playlistId, showId);
 
 			return {
 				playlist,

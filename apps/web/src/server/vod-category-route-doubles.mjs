@@ -73,20 +73,20 @@ export async function isCategoryAvailableForUser(
 	return current.allowCategory(categoryIds, requiredIds);
 }
 
-export async function getCachedMovie(playlistId, playlist, movieId) {
+export async function getCachedMovie(playlistId, movieId) {
 	const current = state();
 	current.movieLoads += 1;
-	current.movieLoad = { playlistId, playlist, movieId };
+	current.movieLoad = { playlistId, movieId };
 	if (current.movie === "throw") {
 		throw new Error("detail unavailable");
 	}
 	return current.movie;
 }
 
-export async function getCachedShow(playlistId, playlist, showId) {
+export async function getCachedShow(playlistId, showId) {
 	const current = state();
 	current.showLoads += 1;
-	current.showLoad = { playlistId, playlist, showId };
+	current.showLoad = { playlistId, showId };
 	if (current.show === "throw") {
 		throw new Error("detail unavailable");
 	}

@@ -243,11 +243,6 @@ export type CategorySearchBaseProps = CategorySearchProps & {
 	hrefPrefix: string;
 };
 
-export type SimpleFormState = {
-	errors: Record<string, string>;
-	success: boolean;
-};
-
 export type PlaylistSection =
 	| "channels"
 	| "movies"

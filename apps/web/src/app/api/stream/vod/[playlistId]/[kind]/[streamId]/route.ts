@@ -48,7 +48,7 @@ async function itemCategoryPermitted(
 		}
 		membershipId = showId;
 		try {
-			detail = await getCachedShow(playlistId, undefined, showId);
+			detail = await getCachedShow(playlistId, showId);
 		} catch {
 			return false;
 		}
@@ -58,7 +58,7 @@ async function itemCategoryPermitted(
 		}
 	} else {
 		try {
-			detail = await getCachedMovie(playlistId, undefined, streamId);
+			detail = await getCachedMovie(playlistId, streamId);
 		} catch {
 			// The movie detail serializer throws when category metadata is absent.
 			// Membership then comes from the category listing row.

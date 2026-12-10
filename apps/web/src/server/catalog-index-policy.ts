@@ -31,8 +31,6 @@ export const SEARCH_QUERY_MIN = 2;
 export const SEARCH_QUERY_MAX = 64;
 export const SEARCH_MAX_TOKENS = 6;
 export const SEARCH_CANDIDATES_PER_KIND = 300;
-export const SEARCH_DEFAULT_LIMIT = 20;
-export const SEARCH_MAX_LIMIT = 30;
 
 export type CatalogRowInput = {
 	kind: CatalogKind;

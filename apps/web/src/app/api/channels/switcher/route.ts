@@ -51,13 +51,7 @@ export async function GET(request: NextRequest) {
 		playlistId,
 		"channel",
 		categoryId,
-		await getCachedChannels(
-			playlistId,
-			undefined,
-			categoryId,
-			1,
-			SWITCHER_MAX_CHANNELS,
-		),
+		await getCachedChannels(playlistId, categoryId, 1, SWITCHER_MAX_CHANNELS),
 	);
 	const list: SwitcherChannel[] = channels.map((channel) => ({
 		id: String(channel.id),
