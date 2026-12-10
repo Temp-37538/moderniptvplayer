@@ -11,9 +11,9 @@ export async function generateMetadata({
 	params,
 }: PageProps): Promise<Metadata> {
 	const { id } = await params;
-	return categoriesMetadata("movies", "browse", id);
+	return categoriesMetadata("movies", id);
 }
 
 export default function Page({ params }: PageProps) {
-	return <SectionCategories section="movies" mode="browse" params={params} />;
+	return <SectionCategories section="movies" params={params} />;
 }

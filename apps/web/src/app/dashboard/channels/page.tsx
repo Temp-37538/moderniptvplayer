@@ -5,8 +5,8 @@ import {
 
 export const instant = false;
 
-export const metadata = landingMetadata("channels", "browse");
+export const metadata = landingMetadata("channels");
 
 export default function Page() {
-	return <SectionLanding section="channels" mode="browse" />;
+	return <SectionLanding section="channels" />;
 }

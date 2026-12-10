@@ -15,7 +15,6 @@ const NON_PLAYLIST_ROUTES = [
 	"settings",
 	"search",
 ] as const;
-const SEARCH_SUB_ROUTES = ["search"] as const;
 
 type ParsedPlaylistPath = {
 	section: PlaylistSection;
@@ -24,7 +23,6 @@ type ParsedPlaylistPath = {
 
 type PlaylistSectionValue = (typeof PLAYLIST_SECTIONS)[number];
 type NonPlaylistRoute = (typeof NON_PLAYLIST_ROUTES)[number];
-type SearchSubRoute = (typeof SEARCH_SUB_ROUTES)[number];
 
 function isPlaylistSection(value: string): value is PlaylistSectionValue {
 	return PLAYLIST_SECTIONS.includes(value as PlaylistSectionValue);
@@ -32,10 +30,6 @@ function isPlaylistSection(value: string): value is PlaylistSectionValue {
 
 function isNonPlaylistRoute(value: string): value is NonPlaylistRoute {
 	return NON_PLAYLIST_ROUTES.includes(value as NonPlaylistRoute);
-}
-
-function isSearchSubRoute(value: string): value is SearchSubRoute {
-	return SEARCH_SUB_ROUTES.includes(value as SearchSubRoute);
 }
 
 export function usePlaylistIdFromPath() {
@@ -52,12 +46,6 @@ function parsePlaylistFromPath(pathname: string): ParsedPlaylistPath {
 	}
 
 	if (parts.length >= 3 && isPlaylistSection(parts[1])) {
-		if (parts[2] && isSearchSubRoute(parts[2])) {
-			return {
-				section: parts[1],
-				playlistId: parts[3] ?? null,
-			};
-		}
 		return {
 			section: parts[1],
 			playlistId: parts[2] ?? null,
@@ -88,4 +76,4 @@ function parsePlaylistFromPath(pathname: string): ParsedPlaylistPath {
 	};
 }
 
-export { PLAYLIST_SECTIONS, NON_PLAYLIST_ROUTES, SEARCH_SUB_ROUTES };
+export { PLAYLIST_SECTIONS, NON_PLAYLIST_ROUTES };

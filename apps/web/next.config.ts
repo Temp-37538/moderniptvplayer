@@ -27,6 +27,28 @@ const nextConfig: NextConfig = {
 			{ pathname: "/background.webp" },
 		],
 	},
+	// The per-section search pages were replaced by the global search, filtered
+	// on the section. A category search is now a field on the category page.
+	async redirects() {
+		const section = ":section(channels|movies|series)";
+		return [
+			{
+				source: `/dashboard/${section}/search`,
+				destination: "/dashboard/search?kind=:section",
+				permanent: true,
+			},
+			{
+				source: `/dashboard/${section}/search/:id`,
+				destination: "/dashboard/search/:id?kind=:section",
+				permanent: true,
+			},
+			{
+				source: `/dashboard/${section}/search/:id/:categoryId`,
+				destination: "/dashboard/:section/:id/:categoryId",
+				permanent: true,
+			},
+		];
+	},
 	async headers() {
 		return [
 			{

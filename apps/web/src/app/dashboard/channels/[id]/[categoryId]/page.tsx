@@ -17,6 +17,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { BreadcrumbLabel } from "@/components/breadcrumb-labels";
+import { CategoryItemSearch } from "@/components/category-item-search";
 import { EmptyState } from "@/components/empty-state";
 import { PageContainer, PageHeader } from "@/components/page-container";
 import { PaginationNav } from "@/components/pagination-nav";
@@ -112,72 +113,78 @@ async function ChannelsByCategoryContent({ params, searchParams }: PageProps) {
 						: "Channels"
 				}
 			/>
-			{visibleChannels.length > 0 ? (
-				// The logo carries the tile: no card, the name and number under it.
-				<ul className="grid grid-cols-2 gap-x-4 gap-y-6 min-[480px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8">
-					{visibleChannels.map((channel) => {
-						const safeLogoSrc = toSafeImageSrc(channel.logo);
-						return (
-							<li key={channel.id}>
-								<Link
-									href={`/dashboard/channels/${id}/${categoryId}/${channel.id}`}
-									className="group block outline-none"
-								>
-									<div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-md bg-muted/40 transition-colors group-hover:bg-muted/80 group-focus-visible:ring-2 group-focus-visible:ring-ring">
-										{safeLogoSrc ? (
-											<FallbackImage
-												src={safeLogoSrc}
-												alt=""
-												fill
-												sizes="(min-width: 1024px) 200px, 45vw"
-												className="object-contain p-[18%] transition-transform duration-200 group-hover:scale-105"
-												fallback={
-													<Radio className="size-6 text-muted-foreground/50" />
-												}
-											/>
-										) : (
-											<Radio className="size-6 text-muted-foreground/50" />
-										)}
-									</div>
-									<div className="mt-2 flex items-baseline gap-2">
-										<h3
-											dir="auto"
-											className="min-w-0 flex-1 truncate text-sm font-medium"
-										>
-											{channel.name}
-										</h3>
-										{channel.number > 0 && (
-											<span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-												{channel.number}
-											</span>
-										)}
-									</div>
-								</Link>
-							</li>
-						);
-					})}
-				</ul>
-			) : (
-				<EmptyState
-					title={
-						hasPreviousPage || hasNextPage
-							? "Nothing to show on this page"
-							: "No channels in this category"
-					}
-					description={
-						hasPreviousPage || hasNextPage
-							? "Try the next or previous page."
-							: "Try another category."
-					}
+			<CategoryItemSearch
+				section="channels"
+				playlistId={id}
+				categoryId={categoryId}
+			>
+				{visibleChannels.length > 0 ? (
+					// The logo carries the tile: no card, the name and number under it.
+					<ul className="grid grid-cols-2 gap-x-4 gap-y-6 min-[480px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8">
+						{visibleChannels.map((channel) => {
+							const safeLogoSrc = toSafeImageSrc(channel.logo);
+							return (
+								<li key={channel.id}>
+									<Link
+										href={`/dashboard/channels/${id}/${categoryId}/${channel.id}`}
+										className="group block outline-none"
+									>
+										<div className="relative flex aspect-video items-center justify-center overflow-hidden rounded-md bg-muted/40 transition-colors group-hover:bg-muted/80 group-focus-visible:ring-2 group-focus-visible:ring-ring">
+											{safeLogoSrc ? (
+												<FallbackImage
+													src={safeLogoSrc}
+													alt=""
+													fill
+													sizes="(min-width: 1024px) 200px, 45vw"
+													className="object-contain p-[18%] transition-transform duration-200 group-hover:scale-105"
+													fallback={
+														<Radio className="size-6 text-muted-foreground/50" />
+													}
+												/>
+											) : (
+												<Radio className="size-6 text-muted-foreground/50" />
+											)}
+										</div>
+										<div className="mt-2 flex items-baseline gap-2">
+											<h3
+												dir="auto"
+												className="min-w-0 flex-1 truncate text-sm font-medium"
+											>
+												{channel.name}
+											</h3>
+											{channel.number > 0 && (
+												<span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+													{channel.number}
+												</span>
+											)}
+										</div>
+									</Link>
+								</li>
+							);
+						})}
+					</ul>
+				) : (
+					<EmptyState
+						title={
+							hasPreviousPage || hasNextPage
+								? "Nothing to show on this page"
+								: "No channels in this category"
+						}
+						description={
+							hasPreviousPage || hasNextPage
+								? "Try the next or previous page."
+								: "Try another category."
+						}
+					/>
+				)}
+				<PaginationNav
+					currentPage={currentPage}
+					totalPages={totalPages}
+					hasNextPage={hasNextPage}
+					hasPreviousPage={hasPreviousPage}
+					baseUrl={`/dashboard/channels/${id}/${categoryId}`}
 				/>
-			)}
-			<PaginationNav
-				currentPage={currentPage}
-				totalPages={totalPages}
-				hasNextPage={hasNextPage}
-				hasPreviousPage={hasPreviousPage}
-				baseUrl={`/dashboard/channels/${id}/${categoryId}`}
-			/>
+			</CategoryItemSearch>
 		</PageContainer>
 	);
 }

@@ -75,14 +75,16 @@ function TextLine({ line, className }: { line: string; className: string }) {
 
 const NAME_WIDTHS = ["w-24", "w-32", "w-20", "w-28", "w-36", "w-16"];
 
-export function MediaGridSkeletonNoSearchBar({
-	count = 12,
-}: {
-	count?: number;
-}) {
+/** The search field of a category page (CategoryItemSearch). */
+function CategorySearchFieldSkeleton() {
+	return <Skeleton className="h-10 w-full rounded-md md:max-w-md" />;
+}
+
+export function MediaGridSkeleton({ count = 12 }: { count?: number }) {
 	return (
 		<SkeletonPage>
 			<PageHeaderSkeleton titleWidth="w-64" descriptionWidth="w-36" />
+			<CategorySearchFieldSkeleton />
 			<div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
 				{Array.from({ length: count }).map((_, i) => (
 					<div key={i}>
@@ -98,27 +100,11 @@ export function MediaGridSkeletonNoSearchBar({
 	);
 }
 
-/** Per-category search: title, a short line, the field, then the hint. */
-export function ChannelCategorySearchSkeleton() {
-	return (
-		<div className="h-full flex flex-col gap-4">
-			<div className="flex flex-col gap-3">
-				<PageHeaderSkeleton titleWidth="w-56" descriptionWidth="w-48" />
-				<Skeleton className="h-12 w-full max-w-3xl rounded-md" />
-				<div className="min-h-5" />
-			</div>
-		</div>
-	);
-}
-
-export function ChannelListSkeletonNoSearchBar({
-	count = 20,
-}: {
-	count?: number;
-}) {
+export function ChannelListSkeleton({ count = 20 }: { count?: number }) {
 	return (
 		<SkeletonPage>
 			<PageHeaderSkeleton titleWidth="w-40" descriptionWidth="w-20" />
+			<CategorySearchFieldSkeleton />
 			<div className="grid grid-cols-2 gap-x-4 gap-y-6 min-[480px]:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8">
 				{Array.from({ length: count }).map((_, i) => (
 					<div key={i}>

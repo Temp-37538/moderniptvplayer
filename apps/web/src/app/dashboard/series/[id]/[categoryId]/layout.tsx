@@ -1,13 +1,11 @@
-import { MediaGridSkeletonNoSearchBar } from "@/components/skeletons";
+import { MediaGridSkeleton } from "@/components/skeletons";
 import { Suspense } from "react";
 
 export const instant = false;
 
 function Layout({ children }: { children: React.ReactNode }) {
 	return (
-		<Suspense fallback={<MediaGridSkeletonNoSearchBar count={24} />}>
-			{children}
-		</Suspense>
+		<Suspense fallback={<MediaGridSkeleton count={24} />}>{children}</Suspense>
 	);
 }
 

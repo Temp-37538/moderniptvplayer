@@ -14,6 +14,10 @@ import {
 	searchQueryString,
 } from "@/lib/global-search-url";
 import { toSafeImageSrc } from "@/lib/image-url";
+import {
+	type CategoryKind,
+	categoryKindForSection,
+} from "@/server/category-preference-policy";
 import { Film, Radio, Search, Tv } from "lucide-react";
 import type { Route } from "next";
 import Link from "next/link";
@@ -25,7 +29,7 @@ const SEARCH_MAX_POLLS =
 	Math.ceil(SEARCH_POLL_WINDOW_MS / SEARCH_POLL_INTERVAL_MS) + 1;
 const SEARCH_LIMIT = 20;
 
-type ResultKind = Exclude<SearchKind, "all">;
+type ResultKind = CategoryKind;
 type SearchStatus =
 	| "idle"
 	| "loading"
@@ -54,8 +58,8 @@ type SearchPayload = {
 
 const FILTERS: Array<{ value: SearchKind; label: string }> = [
 	{ value: "all", label: "All" },
-	{ value: "channel", label: "Channels" },
-	{ value: "movie", label: "Movies" },
+	{ value: "channels", label: "Channels" },
+	{ value: "movies", label: "Movies" },
 	{ value: "series", label: "Series" },
 ];
 
@@ -113,9 +117,8 @@ export function GlobalSearch({
 	const [debouncedQuery, setDebouncedQuery] = useState(() =>
 		(searchParams.get("q") ?? "").trim(),
 	);
-	const [kind, setKind] = useState<SearchKind>(() =>
-		parseSearchKind(searchParams.get("kind")),
-	);
+	// The filter is read from the address, so a link or Back sets it too.
+	const kind = parseSearchKind(searchParams.get("kind"));
 	const [status, setStatus] = useState<SearchStatus>("idle");
 	const [results, setResults] = useState<SearchResult[]>([]);
 	const [stale, setStale] = useState(false);
@@ -135,7 +138,6 @@ export function GlobalSearch({
 	// category search does.
 	function updateSearch(next: { q: string; kind: SearchKind }) {
 		setQuery(next.q);
-		setKind(next.kind);
 		window.history.replaceState(
 			null,
 			"",
@@ -172,7 +174,7 @@ export function GlobalSearch({
 			const params = new URLSearchParams({
 				playlistId,
 				q: debouncedQuery,
-				kind,
+				kind: kind === "all" ? "all" : categoryKindForSection(kind),
 				limit: String(SEARCH_LIMIT),
 			});
 
