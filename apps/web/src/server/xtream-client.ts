@@ -39,8 +39,15 @@ export type StreamUrlOptions =
 			extension: string;
 			timeshift?: { start: Date; duration: number };
 	  }
-	| { type: "episode"; streamId: string | number; extension: string }
-	| { type: "movie"; streamId: string | number; extension: string };
+	| VodStreamOptions;
+
+type VodStreamOptions = {
+	type: "episode" | "movie";
+	streamId: string | number;
+	extension: string;
+};
+
+const VOD_FOLDER = { episode: "series", movie: "movie" } as const;
 
 type ListOptions = {
 	categoryId?: string;
@@ -229,16 +236,22 @@ export class SafeXtream {
 		return items.slice(start, start + size);
 	}
 
+	/**
+	 * A film or episode address with the credentials left out, for values that
+	 * are cached. Pages only read its scheme and container from it: the stream
+	 * route builds the playable address with `generateStreamUrl`.
+	 */
+	vodAddressWithoutCredentials(options: VodStreamOptions): string {
+		return `${this.baseUrl}/${VOD_FOLDER[options.type]}/${enc(String(options.streamId))}.${options.extension}`;
+	}
+
 	generateStreamUrl(options: StreamUrlOptions): string {
 		const user = enc(this.#username);
 		const pass = enc(this.#password);
 		const id = enc(String(options.streamId));
 
-		if (options.type === "episode") {
-			return `${this.baseUrl}/series/${user}/${pass}/${id}.${options.extension}`;
-		}
-		if (options.type === "movie") {
-			return `${this.baseUrl}/movie/${user}/${pass}/${id}.${options.extension}`;
+		if (options.type !== "channel") {
+			return `${this.baseUrl}/${VOD_FOLDER[options.type]}/${user}/${pass}/${id}.${options.extension}`;
 		}
 
 		let extension = this.#preferredFormat;
@@ -295,17 +308,6 @@ export class SafeXtream {
 		);
 	}
 
-	#withChannelUrl(item: RawRecord): RawRecord {
-		return {
-			...item,
-			url: this.generateStreamUrl({
-				type: "channel",
-				streamId: toId(item.stream_id),
-				extension: this.#preferredFormat,
-			}),
-		};
-	}
-
 	/**
 	 * Whole listing of one kind for the catalogue sync, serialized a chunk at
 	 * a time. Unlike the browsing methods it bypasses the shared response
@@ -347,10 +349,10 @@ export class SafeXtream {
 	async getChannels({ categoryId, page, limit }: ListOptions = {}) {
 		await this.#ensureProfile();
 		const all = await this.#getList("get_live_streams", categoryId);
-		const items = this.#paginate(all, page, limit).map((item) =>
-			this.#withChannelUrl(item),
-		);
-		return this.#serialize("channels", items) as unknown[];
+		return this.#serialize(
+			"channels",
+			this.#paginate(all, page, limit),
+		) as unknown[];
 	}
 
 	/** One channel of a category, without serializing the whole category. */
@@ -367,24 +369,17 @@ export class SafeXtream {
 		if (!match) {
 			return null;
 		}
-		const [channel] = this.#serialize("channels", [
-			this.#withChannelUrl(match),
-		]) as unknown[];
+		const [channel] = this.#serialize("channels", [match]) as unknown[];
 		return channel ?? null;
 	}
 
 	async getMovies({ categoryId, page, limit }: ListOptions = {}) {
 		await this.#ensureProfile();
 		const all = await this.#getList("get_vod_streams", categoryId);
-		const items = this.#paginate(all, page, limit).map((item) => ({
-			...item,
-			url: this.generateStreamUrl({
-				type: "movie",
-				streamId: toId(item.stream_id),
-				extension: toId(item.container_extension) || "mp4",
-			}),
-		}));
-		return this.#serialize("movies", items) as unknown[];
+		return this.#serialize(
+			"movies",
+			this.#paginate(all, page, limit),
+		) as unknown[];
 	}
 
 	async getMovie({ movieId }: { movieId: string }) {
@@ -399,7 +394,7 @@ export class SafeXtream {
 		}
 		return this.#serialize("movie", {
 			...data,
-			url: this.generateStreamUrl({
+			url: this.vodAddressWithoutCredentials({
 				type: "movie",
 				streamId: toId(movieData.stream_id),
 				extension: toId(movieData.container_extension) || "mp4",
