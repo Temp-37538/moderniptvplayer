@@ -19,11 +19,11 @@ Lecteur IPTV (Xtream) en monorepo pnpm + Turborepo.
 - `pnpm dev` : serveur de dev.
 - Après une modification du schéma Prisma : `pnpm db:migrate` pour créer la migration, puis `pnpm db:generate`. N'utilise jamais `db:push` sur une base qui n'est pas locale et jetable.
 
-Ne lance pas ces scripts par automatisme à la fin d'une tâche. Lance-les uniquement si on te le demande. Quand on te demande de merger quelque chose sur `main` sans les avoir mentionnés, rappelle qu'ils n'ont pas été lancés.
+Tu peux lancer `pnpm check`, `pnpm check-types` et `pnpm test` pour vérifier ton travail. Lance `pnpm install` et les scripts `db:*` uniquement si on te le demande. Avant un merge sur `main`, signale les vérifications qui n'ont pas été lancées.
 
 ## Discipline de scope
 
-N'effectue une action (modification ou création de fichier, commande, installation, téléchargement, commit, push) que si elle est demandée explicitement, sauf le push, le merge hors de `main` et l'ouverture d'une PR (voir Git). Une question reste une question : réponds sans agir. N'anticipe pas une action qui n'a pas été demandée, même si elle te semble utile.
+N'installe et ne télécharge jamais rien (paquet, dépendance, outil, fichier) sans demande ou accord explicite. Tu peux exécuter les commandes utiles à la tâche demandée (lecture, recherche, tests, vérification). N'effectue une autre action (modification, création ou suppression de fichier, commit, push) que si elle est demandée explicitement, sauf le push, le merge hors de `main` et l'ouverture d'une PR (voir Git). Une question reste une question : réponds sans agir. N'anticipe pas une action qui n'a pas été demandée, même si elle te semble utile.
 
 Ne lis, n'ouvre, ne modifie et n'analyse jamais de fichiers ou données sensibles (`.env`, bases de données, secrets, clés privées, tokens, identifiants), même sur demande explicite, sauf si le "CODE ROUGE" est invoqué. Dans ce cas, ouvre uniquement ce qui est nommé, pour cette demande seulement. Ne lis pas non plus les variables d'environnement de la session (`env`, `printenv`) pour en afficher les valeurs.
 
