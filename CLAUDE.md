@@ -23,7 +23,7 @@ Ne lance pas ces scripts par automatisme à la fin d'une tâche. Lance-les uniqu
 
 ## Discipline de scope
 
-N'effectue une action (modification ou création de fichier, commande, installation, téléchargement, commit, push) que si elle est demandée explicitement. Une question reste une question : réponds sans agir. N'anticipe pas une action qui n'a pas été demandée, même si elle te semble utile.
+N'effectue une action (modification ou création de fichier, commande, installation, téléchargement, commit, push) que si elle est demandée explicitement, sauf le push, le merge hors de `main` et l'ouverture d'une PR (voir Git). Une question reste une question : réponds sans agir. N'anticipe pas une action qui n'a pas été demandée, même si elle te semble utile.
 
 Ne lis, n'ouvre, ne modifie et n'analyse jamais de fichiers ou données sensibles (`.env`, bases de données, secrets, clés privées, tokens, identifiants), même sur demande explicite, sauf si le "CODE ROUGE" est invoqué. Dans ce cas, ouvre uniquement ce qui est nommé, pour cette demande seulement. Ne lis pas non plus les variables d'environnement de la session (`env`, `printenv`) pour en afficher les valeurs.
 
@@ -35,10 +35,10 @@ Ne lis, n'ouvre, ne modifie et n'analyse jamais de fichiers ou données sensible
 
 ## Git
 
-- Commits au format conventional commits. Montre toujours le message de commit.
+- Commits au format conventional commits.
 - Pas de lignes `Co-Authored-By` ni `Claude-Session` dans les messages de commit.
 - Travaille sur ta propre branche. Tu peux pousser cette branche et ouvrir une PR.
-- Ne pousse jamais sur `main` et ne merge jamais rien (ni PR, ni branche) sans autorisation explicite.
+- Tu peux pousser et merger librement sur les branches autres que `main`. Ne pousse et ne merge jamais sur `main` sans autorisation explicite.
 
 ## Rédaction
 
